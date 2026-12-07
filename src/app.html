@@ -62,7 +62,18 @@ main{flex:1;display:flex;min-height:0}
 #lage g.raumname text{font:600 13px var(--sans);fill:#fff}
 #bild.messen #lage g.raumname{pointer-events:none}
 #fuehrung{position:absolute;left:0;right:0;margin:0 auto;width:max-content;bottom:14px;z-index:5;background:rgba(20,30,45,.94);color:#fff;border-radius:12px;padding:7px 9px;display:flex;align-items:center;gap:8px;font-size:14px;max-width:96%;flex-wrap:wrap;justify-content:center;box-shadow:0 4px 18px rgba(0,0,0,.25)}
-#fuehrung[hidden],#karte[hidden]{display:none}
+#fuehrung[hidden],#karte[hidden],#fotoLeiste[hidden],#fotoBild[hidden]{display:none}
+#fotoBild{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#fotoLeiste{position:absolute;left:0;right:0;margin:0 auto;width:max-content;bottom:14px;z-index:5;background:rgba(20,30,45,.94);color:#fff;border-radius:12px;padding:7px 9px;display:flex;align-items:center;gap:8px;font-size:14px;max-width:96%;flex-wrap:wrap;justify-content:center;box-shadow:0 4px 18px rgba(0,0,0,.25)}
+#fotoLeiste button{background:#1d2d41;border:1px solid #6c8fb8;color:#fff;border-radius:8px;padding:6px 11px;font-size:14px}
+#fotoLeiste button:hover:not(:disabled){background:#27405e}
+#fotoLeiste button:disabled{opacity:.4}
+#fotoLeiste #fotoSpiel{background:#e6eef8;color:#14202f;border-color:#e6eef8;font-weight:600;min-width:118px}
+#fotoName{text-align:center}
+#fSchieberFoto{width:150px;accent-color:#6aa5e6}
+#fotoLeiste .misch{display:flex;align-items:center;gap:6px;font-size:13px;color:#cfe3fb}
+#fotoMischen{width:70px;accent-color:#6aa5e6}
+#karteSvg #kWeg{fill:none;stroke:#e08a2c;stroke-width:.05;stroke-dasharray:.15 .12;pointer-events:none}
 #fuehrung button{background:#1d2d41;border:1px solid #6c8fb8;color:#fff;border-radius:8px;padding:6px 11px;font-size:14px}
 #fuehrung button:hover:not(:disabled){background:#27405e}
 #fuehrung button:disabled{opacity:.4}
@@ -142,10 +153,12 @@ main{flex:1;display:flex;min-height:0}
   <div id="bild">
     <div id="flaeche">
       <canvas id="gl" aria-label="3D-Ansicht des Scans. Ziehen dreht, Mausrad zoomt."></canvas>
+      <canvas id="fotoBild" hidden></canvas>
       <svg id="lage" aria-hidden="true"></svg>
       <div id="hinweis" role="status"></div>
       <div id="karte" hidden><svg id="karteSvg" role="img" aria-label="Grundriss: Raum anklicken, um hineinzugehen"></svg></div>
-      <div id="fuehrung" role="toolbar" aria-label="Rundgang" hidden><button type="button" id="fUebersicht" title="Zurück zum ganzen Modell">← Übersicht</button><span id="fName" role="status"></span><input type="range" id="fSchieber" min="0" max="0" step="1" value="0" aria-label="Raum im Rundgang wählen"><button type="button" id="fZurueck" aria-label="Voriger Raum" title="Voriger Raum">◀</button><button type="button" id="fPlay" aria-pressed="false">▶ Rundflug</button><button type="button" id="fWeiter" aria-label="Nächster Raum" title="Nächster Raum">▶</button></div>
+      <div id="fuehrung" role="toolbar" aria-label="Rundgang" hidden><button type="button" id="fUebersicht" title="Zurück zum ganzen Modell">← Übersicht</button><span id="fName" role="status"></span><input type="range" id="fSchieber" min="0" max="0" step="1" value="0" aria-label="Raum im Rundgang wählen"><button type="button" id="fZurueck" aria-label="Voriger Raum" title="Voriger Raum">◀</button><button type="button" id="fPlay" aria-pressed="false">▶ Rundflug</button><button type="button" id="fWeiter" aria-label="Nächster Raum" title="Nächster Raum">▶</button><button type="button" id="fFoto" title="Das echte Foto, das diesem Blick am nächsten kommt" hidden>📷 Foto von hier</button></div>
+      <div id="fotoLeiste" role="toolbar" aria-label="Fotos der Aufnahme" hidden><button type="button" id="fotoZu" title="Zurück zum Modell (Esc)">✕ Schließen</button><span id="fotoName" role="status"></span><input type="range" id="fSchieberFoto" min="0" max="0" step="1" value="0" aria-label="Foto wählen"><button type="button" id="fotoZurueck" aria-label="Voriges Foto" title="Voriges Foto (←)">◀</button><button type="button" id="fotoSpiel" aria-pressed="false">▶ Abspielen</button><button type="button" id="fotoWeiter" aria-label="Nächstes Foto" title="Nächstes Foto (→)">▶</button><label class="misch">Modell <input type="range" id="fotoMischen" min="0" max="100" value="100" aria-label="Foto über dem Modell: wie deutlich"> Foto</label><button type="button" id="fotoSpeichern" title="Dieses Foto aufrecht in „Fotos\Scan Ansichten“ speichern">Foto speichern</button></div>
       <div id="arbeit" role="status"><div id="arbeitText">Bitte warten …</div><div class="balken"><i id="arbeitBalken"></i></div></div>
       <div id="start"><div class="karte">
         <div class="eyebrow" id="sEyebrow"></div>
@@ -167,8 +180,8 @@ main{flex:1;display:flex;min-height:0}
   <aside id="seite"></aside>
 </main>
 <div id="melden" role="alert"></div>
-<input type="file" id="dateiWahl" accept=".glb,.gltf,.bin,.jpg,.jpeg,.png,.webp" multiple hidden>
-<input type="file" id="scanWahl" accept=".glb,.gltf,.bin,.jpg,.jpeg,.png,.webp" multiple hidden>
+<input type="file" id="dateiWahl" accept=".glb,.gltf,.bin,.jpg,.jpeg,.png,.webp,.zip" multiple hidden>
+<input type="file" id="scanWahl" accept=".glb,.gltf,.bin,.jpg,.jpeg,.png,.webp,.zip" multiple hidden>
 
 <script>
 /*@@THREE_JS@@*/
@@ -182,7 +195,7 @@ main{flex:1;display:flex;min-height:0}
 </script>
 <script>
 'use strict';
-const VERSION='0.3.0';
+const VERSION='0.4.0';
 const FORMAT='spektron-scankit',FORMAT_VERSION=1;
 const APP_ORDNER='ScanKit',DATEI='_ScanKit.json',VORHER='_ScanKit.vorher.json';
 const SCAN_ORDNER='Scans',ANSICHT_ORDNER='Scan Ansichten';
@@ -220,11 +233,13 @@ const S={
   scanFarben:false,    // Wandfarben aus dem Scan statt hell und neutral
   moebelZeigen:true,
   gehHinweis:false,ring:null,radZeit:0,
+  fotos:null,          // Fotos der Aufnahme: {stand,anteil,fehler,frames,zip,lage}
+  fotoNr:null,fotoVorher:null,punkteZeigen:false,
   speichernTimer:null,gespeichertUm:null,speicherFehler:null
 };
 /* ---------- 3D ---------- */
 const V={renderer:null,scene:null,camera:null,controls:null,modell:null,groesse:null,schnitt:null,wartet:false,verloren:false,
-  teile:{waende:[],decken:[],moebel:[],tueren:[]},neutral:null,raumBoeden:new Map(),stand:new Map()};
+  teile:{waende:[],decken:[],moebel:[],tueren:[]},neutral:null,raumBoeden:new Map(),stand:new Map(),punkte:null,fotoCache:new Map()};
 
 /* ---------- kleine Helfer ---------- */
 function melde(t,ms=5000){const m=$('melden');m.textContent=t;m.classList.add('auf');clearTimeout(melde.t);melde.t=setTimeout(()=>m.classList.remove('auf'),ms);}
@@ -318,10 +333,14 @@ async function scansLesen(){
     for await(const h of d.values()){
       if(h.kind==='directory'){if(tiefe<3&&!/^[_.]/.test(h.name))await lauf(h,vor+h.name+'/',tiefe+1);continue;}
       if(LESBAR.test(h.name)){const f=await h.getFile();S.scans.push({pfad:vor+h.name,name:h.name.replace(/\.[^.]+$/,''),ordner:vor.replace(/\/$/,''),fh:h,dir:d,groesse:f.size,geaendert:f.lastModified});}
+      else if(/\.zip$/i.test(h.name))zips.push({vor,h});
       else if(FREMD.test(h.name))S.fremd.push(vor+h.name);
     }
   };
-  await lauf(wurzel,'',0);
+  const zips=[];await lauf(wurzel,'',0);
+  // eine ZIP-Datei mit demselben Namen wie ein Scan (im selben Ordner) = die Fotos dieser Aufnahme (Polycam-Rohdaten)
+  for(const z of zips){const sc=S.scans.find(x=>x.ordner===z.vor.replace(/\/$/,'')&&gleichName(x.name.trim(),z.h.name.replace(/\.zip$/i,'').trim()));
+    if(sc){sc.zipFh=z.h;sc.zipName=z.h.name;}else S.fremd.push(z.vor+z.h.name);}
   S.scans.sort((a,b)=>a.pfad.localeCompare(b.pfad,'de',{numeric:true}));
   return true;
 }
@@ -387,7 +406,7 @@ function viewerStart(){
 }
 function groesseAnpassen(){
   if(!V.renderer)return;const f=$('flaeche'),w=Math.max(50,f.clientWidth),h=Math.max(50,f.clientHeight);
-  V.renderer.setSize(w,h,false);V.camera.aspect=w/h;V.camera.updateProjectionMatrix();zeichne();
+  V.renderer.setSize(w,h,false);V.camera.aspect=w/h;V.camera.updateProjectionMatrix();if(S.fotoNr!=null)fotoZeigen(S.fotoNr);zeichne();
 }
 function zeichne(){if(!V.renderer||V.wartet||V.verloren)return;V.wartet=true;requestAnimationFrame(()=>{V.wartet=false;if(V.verloren)return;V.renderer.render(V.scene,V.camera);lageZeichnen();});}
 function modellWeg(){
@@ -398,7 +417,10 @@ function modellWeg(){
   V.modell=null;V.groesse=null;V.schnitt=null;V.neutral=null;V.teile={waende:[],decken:[],moebel:[],tueren:[]};V.raumBoeden=new Map();V.stand=new Map();
   if(V.renderer)V.renderer.clippingPlanes=[];
   if(V.controls){V.controls.enablePan=true;V.controls.enableZoom=true;}if(V.camera&&V.camera.fov!==FOV_UEBERSICHT){V.camera.fov=FOV_UEBERSICHT;V.camera.updateProjectionMatrix();}if(V.scene)V.scene.background=new T.Color(HG_UEBERSICHT);
-  S.tour=null;S.raumAktiv=null;S.schnittVorRaum=undefined;S.raeume=[];S.reihe=[];S.ring=null;fuehrungZeigen();
+  if(V.punkte){V.punkte.geometry.dispose();V.punkte.material.dispose();V.punkte=null;}punkteLauf++;
+  for(const b of V.fotoCache.values())if(b.close)b.close();V.fotoCache.clear();
+  if(S.fotoNr!=null){S.fotoNr=null;S.fotoVorher=null;spielLauf++;$('fotoLeiste').hidden=true;$('fotoBild').hidden=true;V.controls.enabled=true;}
+  S.tour=null;S.raumAktiv=null;S.schnittVorRaum=undefined;S.raeume=[];S.reihe=[];S.ring=null;S.fotos=null;fuehrungZeigen();
 }
 /** Farbbilder kleiner rechnen (längste Kante GROB_KANTE) – spart Grafikspeicher bei schweren Scans. */
 function groberMachen(texturen){
@@ -441,9 +463,9 @@ function modellSetzen(objekt){
   const r=Math.max(gr.x,gr.y,gr.z,.1);V.camera.near=Math.min(.02,r/2000);V.camera.far=r*40;V.camera.updateProjectionMatrix();V.controls.minDistance=.01;V.controls.maxDistance=r*8;
 }
 function blick(pos,ziel){V.controls.target.copy(ziel);V.camera.position.copy(pos);V.camera.lookAt(ziel);V.controls.update();zeichne();}
-function schraeg(){if(!V.groesse)return;tourEnde(false);raumVerlassen();const g=V.groesse,r=Math.max(g.x,g.z,g.y*1.5),z=new T.Vector3(0,Math.min(g.y,3)*.3,0);blick(new T.Vector3(r*.62,r*.72+z.y,r*.78),z);}
+function schraeg(){if(!V.groesse)return;fotoEnde(true);tourEnde(false);raumVerlassen();const g=V.groesse,r=Math.max(g.x,g.z,g.y*1.5),z=new T.Vector3(0,Math.min(g.y,3)*.3,0);blick(new T.Vector3(r*.62,r*.72+z.y,r*.78),z);}
 function vonOben(){
-  if(!V.groesse)return;tourEnde(false);raumVerlassen();const g=V.groesse,halb=Math.tan(V.camera.fov*Math.PI/360),d=Math.max(g.z/2/halb,g.x/2/halb/V.camera.aspect)*1.12+g.y;
+  if(!V.groesse)return;fotoEnde(true);tourEnde(false);raumVerlassen();const g=V.groesse,halb=Math.tan(V.camera.fov*Math.PI/360),d=Math.max(g.z/2/halb,g.x/2/halb/V.camera.aspect)*1.12+g.y;
   // Ohne Schnitt sähe man von oben nur die Decke: einmal auf 60 % der Höhe (höchstens 1,5 m) schneiden
   if(V.schnitt==null&&g.y>.5){schnittSetzen(Math.min(g.y*.6,1.5),true);melde('Die Decke ist jetzt abgeschnitten, damit du in die Räume siehst. Mit dem Schieber unten änderst du die Höhe.',7000);}
   blick(new T.Vector3(0,d,d*1e-4),new T.Vector3(0,0,0));
@@ -679,7 +701,7 @@ function tourReihe(){
 const SCHWENK=[{drehen:.9,ms:3500},{drehen:-1.8,ms:7000},{drehen:.9,ms:3500}];   // im Raum langsam nach links, nach rechts, zurück zur Mitte (14 s)
 const raumIndex=()=>S.reihe.indexOf(S.raumAktiv);
 function tourStart(){
-  if(!S.raeume.length||!V.modell)return;if(S.modus==='messen')modus('ansehen');
+  if(!S.raeume.length||!V.modell)return;fotoEnde(true);if(S.modus==='messen')modus('ansehen');
   const i=raumIndex();S.tour={i:i<0?0:i};seiteFuellen();tourSchritt(S.tour.i);
 }
 function tourSchritt(i){
@@ -694,12 +716,12 @@ function tourEnde(zurUebersicht,bleiben){
 }
 /** Zu Raum Nummer i (in der Rundgang-Reihenfolge) – im laufenden Rundflug geht er von dort weiter. */
 function raumNr(i){
-  if(i<0||i>=S.reihe.length)return;
+  if(i<0||i>=S.reihe.length)return;fotoEnde(true);
   if(S.tour){tourSchritt(i);return;}
   raumFliegen(S.reihe[i]);
 }
 function fuehrungZeigen(){
-  const an=!!(V.modell&&S.raeume.length&&(S.raumAktiv||S.tour));$('fuehrung').hidden=!an;$('karte').hidden=!an;if(!an)return;
+  const foto=S.fotoNr!=null,an=!!(V.modell&&S.raeume.length&&(S.raumAktiv||S.tour));$('fuehrung').hidden=!an||foto;$('karte').hidden=!(V.modell&&S.raeume.length&&(an||foto));$('fFoto').hidden=!fotoBereit();if(!an){karteMarkieren();return;}
   const n=S.reihe.length,i=S.tour?S.tour.i:raumIndex(),r=S.raeume.find(x=>x.id===S.reihe[i]);
   $('fName').textContent='';$('fName').append(el('b',{text:r?r.name:'…'}),i>=0?` · ${i+1} von ${n}`:'');
   const sch=$('fSchieber');sch.max=Math.max(0,n-1);sch.value=Math.max(0,i);sch.disabled=n<2;
@@ -713,6 +735,7 @@ $('fSchieber').oninput=e=>{const r=S.raeume.find(x=>x.id===S.reihe[+e.target.val
 $('fSchieber').onchange=e=>raumNr(+e.target.value);
 $('fPlay').onclick=()=>{if(S.tour){flugAbbrechen();tourEnde(false,true);}else tourStart();};
 $('fUebersicht').onclick=()=>schraeg();
+$('fFoto').onclick=()=>{if(fotoBereit())fotoStart(fotoVonHier());};
 
 /* ---------- Grundriss (oben links, im Raum und im Rundflug) ---------- */
 /** Zeichnet die Böden der Räume und die Wände von oben (Modell-Koordinaten in Metern: x nach rechts, z nach unten). */
@@ -729,7 +752,7 @@ function karteBauen(){
   if(V.teile.waende.length)svg.append(sv('path',{class:'kw',d:pfad(V.teile.waende,true)}));
   const k=sv('g',{id:'kKamera'});k.append(sv('path',{id:'kKegel'}),sv('circle',{id:'kPunkt',r:.22}));svg.append(k);
 }
-function karteMarkieren(){for(const e of document.querySelectorAll('#karteSvg .kr'))e.classList.toggle('akt',e.dataset.raum===S.raumAktiv);}
+function karteMarkieren(){const id=S.fotoNr!=null&&S.fotos?S.fotos.frames[S.fotoNr].raum:S.raumAktiv;for(const e of document.querySelectorAll('#karteSvg .kr'))e.classList.toggle('akt',e.dataset.raum===id);}
 /** Standort und Blickrichtung (Kegel, so breit wie das Sichtfeld) in der Karte. */
 function karteKamera(){
   if($('karte').hidden||!V.modell)return;const kegel=$('kKegel'),punkt=$('kPunkt');if(!kegel)return;
@@ -747,6 +770,266 @@ function farbenSetzen(){
   zeichne();
 }
 function moebelSetzen(){for(const o of V.teile.moebel)o.visible=S.moebelZeigen;S.ring=null;zeichne();}
+
+/* ---------- Fotos der Aufnahme (Polycam-Rohdaten als ZIP) ---------- */
+// Polycam kann die Rohdaten einer LiDAR-Aufnahme exportieren: je Aufnahme ein Foto (keyframes/images/<id>.jpg), Lage und Brennweite
+// der Kamera (keyframes/cameras/<id>.json, ARKit-Welt), LiDAR-Tiefe (depth/<id>.png, 16 Bit, mm) und deren Sicherheit (confidence/<id>.png).
+// ScanKit liest die ZIP-Datei direkt (nur die nötigen Teile), legt die Fotos auf den Grundriss und zeigt sie im Rundgang.
+
+/** ZIP lesen ohne Entpacken: Inhaltsverzeichnis am Ende, einzelne Dateien bei Bedarf (gespeichert oder „deflate“). */
+async function zipOeffnen(file){
+  const lies=async(a,b)=>new Uint8Array(await file.slice(a,b).arrayBuffer());
+  const ende=await lies(Math.max(0,file.size-65557),file.size);let e=-1;
+  for(let i=ende.length-22;i>=0;i--)if(ende[i]===0x50&&ende[i+1]===0x4b&&ende[i+2]===5&&ende[i+3]===6){e=i;break;}
+  if(e<0)throw Error('Die ZIP-Datei ist beschädigt oder unvollständig (kein Inhaltsverzeichnis).');
+  const dv=new DataView(ende.buffer,ende.byteOffset+e),anzahl=dv.getUint16(10,true),groesse=dv.getUint32(12,true),start=dv.getUint32(16,true);
+  if(anzahl===0xffff||start===0xffffffff)throw Error('Die ZIP-Datei ist zu groß für ScanKit (über 4 GB oder sehr viele Dateien). Bitte melden.');
+  const cd=await lies(start,start+groesse),cv=new DataView(cd.buffer,cd.byteOffset),eintraege=new Map(),td=new TextDecoder();let p=0;
+  while(p+46<=cd.length&&cv.getUint32(p,true)===0x02014b50){
+    const methode=cv.getUint16(p+10,true),gepackt=cv.getUint32(p+20,true),laenge=cv.getUint32(p+24,true),nl=cv.getUint16(p+28,true),xl=cv.getUint16(p+30,true),kl=cv.getUint16(p+32,true),off=cv.getUint32(p+42,true);
+    const name=td.decode(cd.subarray(p+46,p+46+nl));eintraege.set(name,{name,methode,gepackt,laenge,off,xl});p+=46+nl+xl+kl;
+  }
+  return {file,eintraege,async lesen(name){
+    const z=eintraege.get(name);if(!z)return null;
+    let b=await lies(z.off,z.off+30+name.length*3+z.xl+z.gepackt+64);const lv=new DataView(b.buffer,b.byteOffset);
+    if(lv.getUint32(0,true)!==0x04034b50)throw Error('Die ZIP-Datei ist beschädigt ('+name+').');
+    const anf=30+lv.getUint16(26,true)+lv.getUint16(28,true);if(anf+z.gepackt>b.length)b=await lies(z.off,z.off+anf+z.gepackt);
+    const daten=b.subarray(anf,anf+z.gepackt);
+    if(z.methode===0)return daten;
+    if(z.methode!==8)throw Error('Die ZIP-Datei ist mit einem Verfahren gepackt, das ScanKit nicht kennt.');
+    return entpacken(daten,'deflate-raw');
+  }};
+}
+async function entpacken(daten,art){return new Uint8Array(await new Response(new Blob([daten]).stream().pipeThrough(new DecompressionStream(art))).arrayBuffer());}
+/** PNG in Graustufen (8 oder 16 Bit) lesen – der Browser selbst kann 16 Bit nicht verlustfrei liefern. */
+async function pngGrau(b){
+  const dv=new DataView(b.buffer,b.byteOffset,b.byteLength);if(dv.getUint32(0)!==0x89504e47)throw Error('kein PNG');
+  let p=8,w=0,h=0,tiefe=0,art=0;const idat=[];
+  while(p+8<=b.length){const l=dv.getUint32(p),t=String.fromCharCode(b[p+4],b[p+5],b[p+6],b[p+7]);
+    if(t==='IHDR'){w=dv.getUint32(p+8);h=dv.getUint32(p+12);tiefe=b[p+16];art=b[p+17];if(b[p+20])throw Error('PNG mit Zeilensprung');}
+    else if(t==='IDAT')idat.push(b.subarray(p+8,p+8+l));else if(t==='IEND')break;p+=12+l;}
+  if(art!==0||(tiefe!==8&&tiefe!==16))throw Error('unerwartetes PNG');
+  const roh=await entpacken(new Uint8Array(await new Blob(idat).arrayBuffer()),'deflate'),bpp=tiefe/8,zl=w*bpp,out=new Uint8Array(zl*h);
+  for(let y=0;y<h;y++){const f=roh[y*(zl+1)],q=y*(zl+1)+1,o=y*zl;
+    for(let x=0;x<zl;x++){const a=x>=bpp?out[o+x-bpp]:0,c=y?out[o-zl+x]:0,d=x>=bpp&&y?out[o-zl+x-bpp]:0,r=roh[q+x];let v;
+      if(f===0)v=r;else if(f===1)v=r+a;else if(f===2)v=r+c;else if(f===3)v=r+((a+c)>>1);else{const pa=Math.abs(c-d),pb=Math.abs(a-d),pc=Math.abs(a+c-2*d);v=r+(pa<=pb&&pa<=pc?a:pb<=pc?c:d);}
+      out[o+x]=v&255;}}
+  if(tiefe===8)return {w,h,d:out};
+  const d16=new Uint16Array(w*h);for(let i=0;i<w*h;i++)d16[i]=out[2*i]<<8|out[2*i+1];return {w,h,d:d16};
+}
+/** Inhalt der Rohdaten: Aufnahmen nach Zeit geordnet. */
+async function rohdatenLesen(zip,fort){
+  const ids=[],pre=[];
+  for(const n of zip.eintraege.keys()){const m=/^(.*?)keyframes\/cameras\/([^/]+)\.json$/.exec(n);if(m){ids.push(m[2]);pre.push(m[1]);}}
+  if(!ids.length)throw Error('In der ZIP-Datei sind keine Polycam-Aufnahmen (Ordner „keyframes“). ScanKit braucht den Export „Rohdaten“ bzw. „Images“ einer LiDAR-Aufnahme.');
+  const vor=pre[0]+'keyframes/',frames=[],td=new TextDecoder();
+  for(let i=0;i<ids.length;i++){
+    const id=ids[i];if(!zip.eintraege.has(vor+'images/'+id+'.jpg'))continue;
+    const j=JSON.parse(td.decode(await zip.lesen(vor+'cameras/'+id+'.json')));
+    const M=[0,1,2].map(r=>[0,1,2,3].map(c=>+j[`t_${r}${c}`]));if(M.flat().some(x=>!isFinite(x)))continue;
+    frames.push({id,M,fx:+j.fx,fy:+j.fy,cx:+j.cx,cy:+j.cy,w:+j.width,h:+j.height,
+      tiefe:zip.eintraege.has(vor+'depth/'+id+'.png')?vor+'depth/'+id+'.png':null,sicher:zip.eintraege.has(vor+'confidence/'+id+'.png')?vor+'confidence/'+id+'.png':null,bild:vor+'images/'+id+'.jpg'});
+    if(i%40===0)fort(i/ids.length);
+  }
+  frames.sort((a,b)=>a.id.localeCompare(b.id,'en',{numeric:true}));
+  if(!frames.length)throw Error('Die Aufnahmen in der ZIP-Datei sind unvollständig (Fotos fehlen).');
+  return frames;
+}
+/** LiDAR-Tiefe einer Aufnahme als Punkte in der Aufnahme-Welt (ARKit). Optional mit Farben aus dem Foto. */
+async function tiefenPunkte(zip,fr,stride,pos,farbe){
+  if(!fr.tiefe)return;const t=await pngGrau(await zip.lesen(fr.tiefe));const c=fr.sicher?await pngGrau(await zip.lesen(fr.sicher)).catch(()=>null):null;
+  let cmax=0;if(c)for(let i=0;i<c.d.length;i++)if(c.d[i]>cmax)cmax=c.d[i];
+  let px=null;if(farbe){const bmp=await createImageBitmap(new Blob([await zip.lesen(fr.bild)]));const k=document.createElement('canvas');k.width=t.w;k.height=t.h;
+    const x=k.getContext('2d',{willReadFrequently:true});x.drawImage(bmp,0,0,t.w,t.h);bmp.close();px=x.getImageData(0,0,t.w,t.h).data;}
+  const s=fr.w/t.w,M=fr.M;
+  for(let v=stride>>1;v<t.h;v+=stride)for(let u=stride>>1;u<t.w;u+=stride){
+    const i=v*t.w+u,d=t.d[i]/1000;if(!(d>.2&&d<4))continue;if(c&&c.w===t.w&&c.d[i]<cmax)continue;
+    const x=((u+.5)*s-fr.cx)/fr.fx*d,y=-((v+.5)*s-fr.cy)/fr.fy*d,z=-d;
+    pos.push(M[0][0]*x+M[0][1]*y+M[0][2]*z+M[0][3],M[1][0]*x+M[1][1]*y+M[1][2]*z+M[1][3],M[2][0]*x+M[2][1]*y+M[2][2]*z+M[2][3]);
+    if(px)farbe.push(px[i*4],px[i*4+1],px[i*4+2]);
+  }
+}
+/** Punkte auf den Wänden des Grundriss-Modells (Modell-Koordinaten), etwa 100 je m². */
+function wandProben(){
+  const teile=V.teile.waende.length?V.teile.waende:[];if(!teile.length)V.modell.traverse(o=>{if(o.isMesh)teile.push(o);});
+  const off=V.modell.position,a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),n=new T.Vector3(),out=[];let z=12345;const zufall=()=>(z=(z*16807)%2147483647)/2147483647;
+  for(const m of teile){const g=m.geometry,pos=g&&g.attributes.position;if(!pos)continue;const idx=g.index,anz=idx?idx.count:pos.count,gi=q=>idx?idx.getX(q):q;m.updateWorldMatrix(true,false);
+    for(let k=0;k+2<anz;k+=3){a.fromBufferAttribute(pos,gi(k)).applyMatrix4(m.matrixWorld);b.fromBufferAttribute(pos,gi(k+1)).applyMatrix4(m.matrixWorld);c.fromBufferAttribute(pos,gi(k+2)).applyMatrix4(m.matrixWorld);
+      n.copy(b).sub(a).cross(c.clone().sub(a));const fl=n.length()/2;if(fl<1e-6||Math.abs(n.y/n.length())>.3)continue;   // nur senkrechte Flächen
+      const N=Math.min(4000,Math.ceil(fl*100));for(let i=0;i<N;i++){let u=zufall(),v=zufall();if(u+v>1){u=1-u;v=1-v;}
+        out.push(a.x+(b.x-a.x)*u+(c.x-a.x)*v-off.x,a.y+(b.y-a.y)*u+(c.y-a.y)*v-off.y,a.z+(b.z-a.z)*u+(c.z-a.z)*v-off.z);}}}
+  return out;
+}
+function quantil(arr,q){const s=Float64Array.from(arr).sort();return s.length?s[Math.min(s.length-1,Math.floor(q*s.length))]:NaN;}
+/** Drehwinkel (0–90°), bei dem Wandpunkte (x,z im Wechsel) am schärfsten auf den Achsen liegen. */
+function achsWinkel(p){
+  const n=p.length/2,bin=.05,wert=a=>{const c=Math.cos(a),s=Math.sin(a),hx=new Map(),hz=new Map();
+    for(let i=0;i<n;i++){const x=p[2*i],z=p[2*i+1],kx=Math.floor((x*c-z*s)/bin),kz=Math.floor((x*s+z*c)/bin);hx.set(kx,(hx.get(kx)||0)+1);hz.set(kz,(hz.get(kz)||0)+1);}
+    let w=0;for(const v of hx.values())w+=v*v;for(const v of hz.values())w+=v*v;return w;};
+  let best=0,bw=-1;for(let g=0;g<90;g+=.5){const w=wert(g*Math.PI/180);if(w>bw){bw=w;best=g;}}
+  for(let g=best-.5;g<=best+.5;g+=.05){const w=wert(g*Math.PI/180);if(w>bw){bw=w;best=g;}}
+  return best*Math.PI/180;
+}
+/** Raster der Wandpunkte für schnelle Nachbarsuche (Zellen 10 cm). */
+function wandRaster(W){const m=new Map(),k=(x,z)=>Math.floor(x/.1)*100003+Math.floor(z/.1);for(let i=0;i<W.length/2;i++){const key=k(W[2*i],W[2*i+1]);let l=m.get(key);if(!l)m.set(key,l=[]);l.push(i);}
+  return {naechster(x,z,max){let best=-1,bd=max*max;const cx=Math.floor(x/.1),cz=Math.floor(z/.1);for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const l=m.get((cx+a)*100003+cz+b);if(!l)continue;for(const i of l){const d=(W[2*i]-x)**2+(W[2*i+1]-z)**2;if(d<bd){bd=d;best=i;}}}return best;}};}
+/**
+ * Lage der Aufnahme-Welt im Grundriss-Modell finden: Wandpunkte aus der LiDAR-Tiefe gegen die Wände des Modells.
+ * Ergebnis {a,tx,tz,dy,passung}: Modell = Drehung a um die Senkrechte + Verschiebung; passung = Anteil der Punkte höchstens 10 cm neben einer Wand.
+ */
+async function fotosEinpassen(F,fort){
+  const pos=[],schritt=Math.max(1,Math.round(F.frames.length/240));
+  for(let i=0;i<F.frames.length;i+=schritt){await tiefenPunkte(F.zip,F.frames[i],4,pos,null);if(i%(schritt*20)===0)fort(i/F.frames.length);}
+  if(pos.length<3000)throw Error('In den Rohdaten ist zu wenig LiDAR-Tiefe, um die Fotos auf den Grundriss zu legen.');
+  const ys=[];for(let i=1;i<pos.length;i+=3)ys.push(pos[i]);const bodenL=quantil(ys,.03);
+  const Wv=wandProben();if(Wv.length<300)throw Error('Das Modell hat zu wenig Wände, um die Fotos darauf zu legen.');
+  const wy=[];for(let i=1;i<Wv.length;i+=3)wy.push(Wv[i]);const bodenW=quantil(wy,0);
+  const band=(p,b)=>{const o=[];for(let i=0;i<p.length;i+=3)if(p[i+1]>b+1&&p[i+1]<b+2)o.push(p[i],p[i+2]);return o;};
+  const ausduennen=(p,n)=>{if(p.length/2<=n)return p;const o=[],k=p.length/2/n;for(let i=0;i<n;i++){const j=Math.floor(i*k);o.push(p[2*j],p[2*j+1]);}return o;};
+  const L=ausduennen(band(pos,bodenL),30000),W=band(Wv,bodenW);if(L.length<600||W.length<200)throw Error('Zu wenig Wand in den Fotos oder im Modell, um sie aufeinander zu legen.');
+  const raster=wandRaster(W),dreh=(p,a)=>{const c=Math.cos(a),s=Math.sin(a),o=new Float64Array(p.length);for(let i=0;i<p.length;i+=2){o[i]=p[i]*c-p[i+1]*s;o[i+1]=p[i]*s+p[i+1]*c;}return o;};
+  const treffer=(Q,tx,tz,max,schritt=1)=>{let n=0;for(let i=0;i<Q.length;i+=2*schritt)if(raster.naechster(Q[i]+tx,Q[i+1]+tz,max)>=0)n++;return n;};
+  const hist=(p,k,bin,min,n)=>{const h=new Float64Array(n);for(let i=k;i<p.length;i+=2){const j=Math.floor((p[i]-min)/bin);if(j>=0&&j<n)h[j]++;}return h;};
+  const verschiebung=(Q,k)=>{   // 1D: Verteilung der Wandpunkte entlang x bzw. z übereinanderschieben
+    let mn=Infinity,mx=-Infinity;for(const p of [Q,W])for(let i=k;i<p.length;i+=2){if(p[i]<mn)mn=p[i];if(p[i]>mx)mx=p[i];}
+    const bin=.05,n=Math.ceil((mx-mn)/bin)+2,hq=hist(Q,k,bin,mn,n),hw=hist(W,k,bin,mn,n);let bs=0,bw=-1;
+    for(let s=-n;s<n;s++){let w=0;for(let j=Math.max(0,-s);j<n&&j+s<n;j++)w+=hw[j+s]*hq[j];if(w>bw){bw=w;bs=s;}}return bs*bin;};
+  const aL=achsWinkel(L),aW=achsWinkel(W);fort(.85);await naechstesBild();
+  let best=null;
+  for(let k=0;k<4;k++){
+    const a=aL-aW+k*Math.PI/2,Q=dreh(L,a);let tx=verschiebung(Q,0),tz=verschiebung(Q,1),bw=treffer(Q,tx,tz,.1,4),b0=[tx,tz];
+    for(let dx=-.6;dx<=.6;dx+=.05)for(let dz=-.6;dz<=.6;dz+=.05){const w=treffer(Q,b0[0]+dx,b0[1]+dz,.1,8)*2;if(w>bw){bw=w;tx=b0[0]+dx;tz=b0[1]+dz;}}
+    const w=treffer(Q,tx,tz,.1,4);if(!best||w>best.w)best={w,a,tx,tz};
+  }
+  // Feinschliff (ICP in der Ebene): nächste Wandpunkte suchen, beste Drehung und Verschiebung ausrechnen, wiederholen
+  let {a,tx,tz}=best;const S6=ausduennen(L,6000);
+  for(let it=0;it<14;it++){
+    const Q=dreh(S6,a),max=it<4?.25:.12;let n=0,ms=[0,0],md=[0,0];const paare=[];
+    for(let i=0;i<Q.length;i+=2){const x=Q[i]+tx,z=Q[i+1]+tz,j=raster.naechster(x,z,max);if(j<0)continue;paare.push(x,z,W[2*j],W[2*j+1]);ms[0]+=x;ms[1]+=z;md[0]+=W[2*j];md[1]+=W[2*j+1];n++;}
+    if(n<50)break;ms=ms.map(v=>v/n);md=md.map(v=>v/n);let sxx=0,sxz=0;
+    for(let i=0;i<paare.length;i+=4){const px=paare[i]-ms[0],pz=paare[i+1]-ms[1],qx=paare[i+2]-md[0],qz=paare[i+3]-md[1];sxx+=px*qx+pz*qz;sxz+=px*qz-pz*qx;}
+    const d=Math.atan2(sxz,sxx),c=Math.cos(d),s=Math.sin(d);
+    // neue Lage: erst die bisherige, dann um ms drehen (d) und nach md schieben
+    const ntx=c*(tx-ms[0])-s*(tz-ms[1])+md[0],ntz=s*(tx-ms[0])+c*(tz-ms[1])+md[1];a+=d;tx=ntx;tz=ntz;
+    if(Math.abs(d)<1e-5)break;
+  }
+  const Q=dreh(L,a),passung=treffer(Q,tx,tz,.1)/(Q.length/2);
+  // Höhe: je Raum der Boden aus den LiDAR-Punkten gegen den Boden im Modell
+  const c=Math.cos(a),s=Math.sin(a),diffs=[];
+  for(const r of S.raeume){const yl=[];for(let i=0;i<pos.length;i+=3){const x=pos[i]*c-pos[i+2]*s+tx,z=pos[i]*s+pos[i+2]*c+tz;if(x>r.min[0]+.2&&x<r.max[0]-.2&&z>r.min[1]+.2&&z<r.max[1]-.2)yl.push(pos[i+1]);}
+    if(yl.length>=200)diffs.push(r.boden-quantil(yl,.02));}
+  const dy=diffs.length?quantil(diffs,.5):bodenW-bodenL;
+  return {a,tx,tz,dy,passung};
+}
+const zuModell=(L,x,y,z)=>{const c=Math.cos(L.a),s=Math.sin(L.a);return [x*c-z*s+L.tx,y+L.dy,x*s+z*c+L.tz];};
+/** Kamera einer Aufnahme im Modell: Ort, Blickrichtung, Drehung des Fotos (Handy hochkant) und Brennweite. */
+function aufnahmeLage(F,fr){
+  const M=fr.M,L=F.lage,p=zuModell(L,M[0][3],M[1][3],M[2][3]),c=Math.cos(L.a),s=Math.sin(L.a);
+  const vx=-M[0][2],vy=-M[1][2],vz=-M[2][2];   // Kamera schaut entlang −z
+  const ux=M[1][0],uy=M[1][1];                   // „oben“ der Welt im Kamerabild: Zeile 1 der Drehung (y-Anteil der Kamera-Achsen)
+  return {pos:p,vor:[vx*c-vz*s,vy,vx*s+vz*c],kipp:-Math.atan2(ux,uy)};
+}
+async function fotoBitmap(F,i){
+  const c=V.fotoCache;if(c.has(i)){const b=c.get(i);c.delete(i);c.set(i,b);return b;}
+  const b=await createImageBitmap(new Blob([await F.zip.lesen(F.frames[i].bild)],{type:'image/jpeg'}));c.set(i,b);
+  while(c.size>24){const [k,v]=c.entries().next().value;c.delete(k);if(v.close)v.close();}return b;
+}
+
+/** Nach dem Laden eines Scans: liegt daneben eine ZIP mit Rohdaten gleichen Namens, Fotos einlesen und einpassen (im Hintergrund). */
+async function fotosStarten(sc,lauf){
+  S.fotos=null;if(!sc||!sc.zipFh)return;
+  const F={stand:'lesen',anteil:0,fehler:null,frames:[],zip:null,lage:null,name:(sc.zipName||'')};S.fotos=F;seiteFuellen();
+  const fort=x=>{F.anteil=x;const e=$('fotoStand');if(e)e.textContent=fotoStandText(F);};
+  try{
+    F.zip=await zipOeffnen(await sc.zipFh.getFile());if(lauf!==ladeLauf)return;
+    F.frames=await rohdatenLesen(F.zip,x=>fort(x*.3));if(lauf!==ladeLauf)return;
+    F.stand='einpassen';fort(.3);F.lage=await fotosEinpassen(F,x=>fort(.3+x*.7));if(lauf!==ladeLauf)return;
+    for(const fr of F.frames){Object.assign(fr,aufnahmeLage(F,fr));const r=S.raeume.length?raumUnter(new T.Vector3(fr.pos[0],0,fr.pos[2]).add(V.modell.position)):null;fr.raum=r?r.id:null;}
+    F.stand='fertig';
+  }catch(e){if(lauf!==ladeLauf)return;F.stand='fehler';F.fehler=String(e&&e.message||e);}
+  seiteFuellen();karteWeg();fuehrungZeigen();
+}
+function fotoStandText(F){return F.stand==='lesen'?`Fotos werden eingelesen … ${Math.round(F.anteil*100)} %`:F.stand==='einpassen'?`Fotos werden auf den Grundriss gelegt … ${Math.round(F.anteil*100)} %`:'';}
+/** Weg der Aufnahme in der Karte (gestrichelt). */
+function karteWeg(){
+  const svg=$('karteSvg'),alt=$('kWeg');if(alt)alt.remove();const F=S.fotos;if(!F||F.stand!=='fertig'||!svg.firstChild)return;
+  const d=F.frames.filter((_,i)=>i%3===0).map((fr,i)=>(i?'L':'M')+fr.pos[0].toFixed(2)+' '+fr.pos[2].toFixed(2)).join('');
+  const k=$('kKamera'),e=sv('path',{id:'kWeg',d});svg.insertBefore(e,k);
+}
+
+/* ---------- Foto-Ansicht: echtes Foto über dem Modell, an der Stelle der Aufnahme ---------- */
+function fotoBereit(){return !!(S.fotos&&S.fotos.stand==='fertig');}
+/** Die Aufnahme, die dem jetzigen Blick am nächsten kommt (Ort und Richtung). */
+function fotoVonHier(){
+  const F=S.fotos,off=V.modell.position,p=V.camera.position.clone().sub(off),d=blickWaagerecht(),raum=S.raumAktiv;let best=0,bk=Infinity;
+  F.frames.forEach((fr,i)=>{const l=Math.hypot(fr.vor[0],fr.vor[2])||1,cos=(fr.vor[0]*d.x+fr.vor[2]*d.z)/l;
+    let k=Math.hypot(fr.pos[0]-p.x,fr.pos[2]-p.z)+2.5*(1-cos);if(raum&&fr.raum!==undefined&&fr.raum!==raum)k+=3;if(k<bk){bk=k;best=i;}});
+  return best;
+}
+function fotoStart(i){
+  if(!fotoBereit()||!V.modell)return;if(S.tour){flugAbbrechen();tourEnde(false,true);}flugStopp();if(S.modus==='messen')modus('ansehen');
+  if(S.fotoNr==null)S.fotoVorher={pos:V.camera.position.clone(),ziel:V.controls.target.clone(),fov:V.camera.fov,schnitt:V.schnitt,hg:V.scene.background};
+  if(V.schnitt!=null)schnittSetzen(null,false);V.scene.background=new T.Color(HG_RAUM);V.controls.enabled=false;S.ring=null;
+  S.fotoNr=i;$('fotoLeiste').hidden=false;$('fotoBild').hidden=false;$('fSchieberFoto').max=S.fotos.frames.length-1;fotoZeigen(i);
+}
+let fotoLauf=0;
+async function fotoZeigen(i){
+  const F=S.fotos;if(!F||S.fotoNr==null)return;i=Math.max(0,Math.min(F.frames.length-1,i));S.fotoNr=i;const fr=F.frames[i],lauf=++fotoLauf;
+  const r=S.raeume.find(x=>x.id===fr.raum);$('fotoName').textContent='';$('fotoName').append(el('b',{text:`Foto ${i+1} von ${F.frames.length}`}),r?' · '+r.name:'');
+  $('fSchieberFoto').value=i;$('fotoZurueck').disabled=i===0;$('fotoWeiter').disabled=i>=F.frames.length-1;fuehrungZeigen();
+  let bmp;try{bmp=await fotoBitmap(F,i);}catch(e){melde('Das Foto ließ sich nicht lesen: '+(e.message||e),6000);return;}
+  if(lauf!==fotoLauf||S.fotoNr!==i)return;
+  const f=$('flaeche'),W=f.clientWidth,H=f.clientHeight,dpr=Math.min(2,devicePixelRatio||1),k=$('fotoBild');k.width=Math.round(W*dpr);k.height=Math.round(H*dpr);
+  const quer=Math.abs(Math.sin(fr.kipp))>.7,pw=quer?bmp.height:bmp.width,ph=quer?bmp.width:bmp.height,sk=Math.min(W/pw,H/ph),brenn=fr.fy*bmp.height/fr.h;
+  const x=k.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,H);x.translate(W/2,H/2);x.rotate(fr.kipp);x.drawImage(bmp,-bmp.width*sk/2,-bmp.height*sk/2,bmp.width*sk,bmp.height*sk);
+  // Kamera genau an die Stelle der Aufnahme, Sichtfeld so, dass das Modell rund um das Foto passend weitergeht
+  const off=V.modell.position,p=new T.Vector3(...fr.pos).add(off),v=new T.Vector3(...fr.vor).normalize();
+  V.camera.fov=2*Math.atan(H/2/(sk*brenn))*180/Math.PI;V.camera.updateProjectionMatrix();blick(p,p.clone().addScaledVector(v,.06));
+}
+function fotoEnde(ohneKamera){
+  if(S.fotoNr==null)return;S.fotoNr=null;fotoSpielen(false);$('fotoLeiste').hidden=true;$('fotoBild').hidden=true;const v=S.fotoVorher;S.fotoVorher=null;
+  V.controls.enabled=true;if(v){V.scene.background=v.hg;if(v.schnitt!=null)schnittSetzen(v.schnitt,false);
+    V.camera.fov=v.fov;V.camera.updateProjectionMatrix();if(!ohneKamera)blick(v.pos,v.ziel);}
+  fuehrungZeigen();zeichne();
+}
+let spielLauf=0;
+async function fotoSpielen(an){
+  const l=++spielLauf;$('fotoSpiel').textContent=an?'❚❚ Pause':'▶ Abspielen';$('fotoSpiel').setAttribute('aria-pressed',!!an);if(!an)return;
+  while(spielLauf===l&&S.fotoNr!=null&&S.fotoNr<S.fotos.frames.length-1){await fotoZeigen(S.fotoNr+1);await new Promise(ok=>setTimeout(ok,220));}
+  if(spielLauf===l)fotoSpielen(false);
+}
+$('fotoZurueck').onclick=()=>{fotoSpielen(false);fotoZeigen(S.fotoNr-1);};
+$('fotoWeiter').onclick=()=>{fotoSpielen(false);fotoZeigen(S.fotoNr+1);};
+$('fSchieberFoto').oninput=e=>{fotoSpielen(false);fotoZeigen(+e.target.value);};
+$('fotoSpiel').onclick=()=>fotoSpielen($('fotoSpiel').getAttribute('aria-pressed')!=='true');
+$('fotoZu').onclick=()=>fotoEnde();
+$('fotoMischen').oninput=e=>{$('fotoBild').style.opacity=e.target.value/100;};
+$('fotoSpeichern').onclick=()=>ansichtAlsFoto();
+/** Das gezeigte Foto aufrecht und in voller Größe (für „Ansicht als Foto“). */
+async function fotoAlsBlob(){
+  const F=S.fotos,fr=F.frames[S.fotoNr],bmp=await fotoBitmap(F,S.fotoNr),quer=Math.abs(Math.sin(fr.kipp))>.7,c=document.createElement('canvas');
+  c.width=quer?bmp.height:bmp.width;c.height=quer?bmp.width:bmp.height;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
+  x.translate(c.width/2,c.height/2);x.rotate(fr.kipp);x.drawImage(bmp,-bmp.width/2,-bmp.height/2);return bildAlsBlob(c);
+}
+
+/* ---------- Farbpunkte: LiDAR-Tiefe mit den Farben der Fotos, als Ebene im Modell ---------- */
+let punkteLauf=0;
+async function punkteSetzen(an){
+  S.punkteZeigen=an;if(V.punkte){V.punkte.visible=an;zeichne();if(!an||V.punkte.userData.fertig)return;}
+  if(!an||!fotoBereit())return;const F=S.fotos,l=++punkteLauf,pos=[],farbe=[],schritt=Math.max(1,Math.round(F.frames.length/650));
+  const e=$('punkteStand');
+  try{
+    for(let i=0;i<F.frames.length;i+=schritt){await tiefenPunkte(F.zip,F.frames[i],3,pos,farbe);if(l!==punkteLauf||S.fotos!==F)return;
+      if(i%(schritt*15)===0){const t=$('punkteStand');if(t)t.textContent=`Farbpunkte werden berechnet … ${Math.round(i/F.frames.length*100)} %`;await naechstesBild();}}
+    const n=pos.length/3,p=new Float32Array(pos.length),c=new Float32Array(pos.length),lin=new Float32Array(256).map((_,i)=>{const v=i/255;return v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4);});
+    for(let i=0;i<n;i++){const m=zuModell(F.lage,pos[3*i],pos[3*i+1],pos[3*i+2]);p[3*i]=m[0];p[3*i+1]=m[1];p[3*i+2]=m[2];c[3*i]=lin[farbe[3*i]];c[3*i+1]=lin[farbe[3*i+1]];c[3*i+2]=lin[farbe[3*i+2]];}
+    const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(p,3));g.setAttribute('color',new T.BufferAttribute(c,3));
+    const pts=new T.Points(g,new T.PointsMaterial({size:.025,vertexColors:true,sizeAttenuation:true}));pts.name='Farbpunkte';pts.raycast=()=>{};pts.userData.fertig=true;
+    if(V.punkte){V.punkte.parent&&V.punkte.parent.remove(V.punkte);V.punkte.geometry.dispose();V.punkte.material.dispose();}
+    V.punkte=pts;pts.visible=S.punkteZeigen;V.modell.add(pts);
+  }catch(err){melde('Die Farbpunkte ließen sich nicht berechnen: '+(err.message||err),8000);S.punkteZeigen=false;}
+  seiteFuellen();zeichne();
+}
 
 /* ---------- Punkte im Modell ---------- */
 const zuWelt=p=>new T.Vector3(p[0],p[1],p[2]).applyMatrix4(V.modell.matrixWorld);
@@ -767,7 +1050,7 @@ function sv(tag,a){const e=document.createElementNS(SVG,tag);for(const [k,v] of 
 function lageZeichnen(){
   const svg=$('lage');svg.textContent='';if(!V.modell)return;
   const w=$('flaeche').clientWidth,h=$('flaeche').clientHeight;svg.setAttribute('viewBox',`0 0 ${w} ${h}`);
-  if(S.namenZeigen&&!S.raumAktiv&&!S.tour&&!V.anim){
+  if(S.namenZeigen&&!S.raumAktiv&&!S.tour&&!V.anim&&S.fotoNr==null){
     // große Räume zuerst; ein Schild, das ein anderes verdecken würde, rückt nach oben oder unten (mit Strich zum Raum) oder entfällt
     const belegt=[],ueber=(a,b)=>a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h;
     for(const r of [...S.raeume].sort((a,b)=>b.breite*b.tiefe-a.breite*a.tiefe)){
@@ -809,24 +1092,25 @@ function lageZeichnen(){
   const c=$('gl');let unten=null;
   c.addEventListener('pointerdown',e=>{unten=e.button===0?[e.clientX,e.clientY]:null;if(V.anim)flugUnterbrochen();});
   c.addEventListener('wheel',e=>{
-    if(V.anim)flugUnterbrochen();if(!S.raumAktiv||S.modus==='messen')return;
+    if(V.anim)flugUnterbrochen();if(!S.raumAktiv||S.modus==='messen'||S.fotoNr!=null)return;
     e.preventDefault();const jetzt=performance.now();if(jetzt-S.radZeit<120)return;S.radZeit=jetzt;schritt(e.deltaY<0);   // im Raum: gehen statt zoomen
   },{passive:false});
   let ringPlan=false;
   c.addEventListener('pointermove',e=>{
     if(S.modus==='messen'&&S.erster){const r=c.getBoundingClientRect();S.maus=[e.clientX-r.left,e.clientY-r.top];zeichne();}
-    if(S.raumAktiv&&S.modus==='ansehen'&&!e.buttons&&!ringPlan){ringPlan=true;const xy={clientX:e.clientX,clientY:e.clientY};
+    if(S.raumAktiv&&S.modus==='ansehen'&&S.fotoNr==null&&!e.buttons&&!ringPlan){ringPlan=true;const xy={clientX:e.clientX,clientY:e.clientY};
       requestAnimationFrame(()=>{ringPlan=false;if(!S.raumAktiv||V.anim){S.ring=null;return;}const t=trefferRoh(xy);
         S.ring=t?{p:t.point.clone(),n:(t.face?t.face.normal.clone().transformDirection(t.object.matrixWorld):new T.Vector3(0,1,0))}:null;
         if(S.ring&&S.ring.n.dot(V.camera.position.clone().sub(S.ring.p))<0)S.ring.n.negate();zeichne();});}
   });
   c.addEventListener('pointerleave',()=>{if(S.ring){S.ring=null;zeichne();}});
   c.addEventListener('pointerup',e=>{if(!unten)return;const weit=Math.hypot(e.clientX-unten[0],e.clientY-unten[1]);unten=null;if(weit>=5)return;
-    if(S.modus==='messen')messKlick(e);else if(S.raumAktiv&&!V.anim)gehenKlick(e);});
+    if(S.fotoNr!=null)return;if(S.modus==='messen')messKlick(e);else if(S.raumAktiv&&!V.anim)gehenKlick(e);});
   c.addEventListener('dblclick',e=>{if(S.modus!=='ansehen'||S.raumAktiv)return;const p=treffer(e);if(!p)return;const z=zuWelt(p),v=V.camera.position.clone().sub(V.controls.target);blick(z.clone().add(v),z);});
   c.addEventListener('contextmenu',e=>e.preventDefault());
   addEventListener('keydown',e=>{
     const z=e.target&&e.target.closest&&e.target.closest('input,textarea,select,[contenteditable]');
+    if(S.fotoNr!=null){if(e.key==='Escape'){fotoEnde();return;}if(!z&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){e.preventDefault();fotoSpielen(false);fotoZeigen(S.fotoNr+(e.key==='ArrowLeft'?-1:1));}return;}
     if(!z&&S.raumAktiv&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
       const k={ArrowUp:'vor',w:'vor',W:'vor',ArrowDown:'zurueck',s:'zurueck',S:'zurueck',ArrowLeft:'links',a:'links',A:'links',ArrowRight:'rechts',d:'rechts',D:'rechts'}[e.key];
       if(k){e.preventDefault();if(S.tour||V.anim)flugUnterbrochen();if(k==='vor'||k==='zurueck')schritt(k==='vor');else drehen(k==='links'?.26:-.26);return;}
@@ -882,6 +1166,19 @@ function seiteFuellen(){
     s.append(el('label',{class:'haken'},el('input',{type:'checkbox',id:'namenZeigen',checked:S.namenZeigen,onchange:e=>{S.namenZeigen=e.target.checked;zeichne();}}),'Raumnamen im Modell zeigen'));
     s.append(el('p',{class:'leise',text:'Die Räume und ihre Namen stammen aus Polycam. Im Raum: ziehen = umsehen, Klick auf den Boden = hingehen, Mausrad oder Pfeiltasten = vor und zurück.'}));
   }
+  if(V.modell&&S.fotos){
+    const F=S.fotos;s.append(el('h3',{text:F.stand==='fertig'?`Fotos der Aufnahme (${F.frames.length})`:'Fotos der Aufnahme'}));
+    if(F.stand==='fehler')s.append(el('div',{class:'gelb',id:'fotoFehler',text:F.fehler}));
+    else if(F.stand!=='fertig')s.append(el('p',{class:'leise',id:'fotoStand',text:fotoStandText(F)}));
+    else{
+      s.append(el('div',{class:'reihe'},el('button',{class:'btn klein primary',type:'button',id:'bFotos',onclick:()=>fotoStart(S.raumAktiv?fotoVonHier():0),text:S.raumAktiv?'📷 Foto von hier':'📷 Fotos ansehen'})));
+      const gut=F.lage.passung>=.35;
+      s.append(el('p',{class:gut?'leise':'gelb',id:'fotoPassung',text:gut?`Die Fotos liegen auf dem Grundriss: ${Math.round(F.lage.passung*100)} % der Wandpunkte höchstens 10 cm neben der Wand. Im Foto: ← → blättern, Esc schließt.`:
+        `Die Fotos passen nur ungefähr zum Grundriss (${Math.round(F.lage.passung*100)} % der Wandpunkte nahe der Wand). Stammen ZIP und Scan von derselben Aufnahme?`}));
+      s.append(el('label',{class:'haken'},el('input',{type:'checkbox',id:'punkteZeigen',checked:S.punkteZeigen,onchange:e=>punkteSetzen(e.target.checked)}),'Farbpunkte aus den Fotos zeigen'));
+      s.append(el('p',{class:'leise',id:'punkteStand',text:'Echte Farben aus der LiDAR-Aufnahme, als Punkte im Modell. Von weitem gut für den Überblick, aus der Nähe grob.'}));
+    }
+  }
   if(V.modell&&(V.teile.waende.length||V.teile.moebel.length)){
     s.append(el('h3',{text:'Darstellung'}));
     if(V.teile.moebel.length)s.append(el('label',{class:'haken'},el('input',{type:'checkbox',id:'moebelZeigen',checked:S.moebelZeigen,onchange:e=>{S.moebelZeigen=e.target.checked;V.stand.clear();moebelSetzen();}}),'Möbel und Geräte zeigen'));
@@ -928,6 +1225,7 @@ async function scanZeigen(pfad){
     const s=scanDaten(false);schnittSetzen(s&&s.schnitt!=null?s.schnitt:null,false);
     arbeit(null);seiteFuellen();
     kopfFuellen(S.name,`${S.scans.length} Scan${S.scans.length===1?'':'s'} · gezeigt: ${sc.name}`);
+    fotosStarten(sc,lauf);
   }catch(e){
     if(lauf!==ladeLauf)return;arbeit(null);modellWeg();bedienung(false);S.aktiv=null;seiteFuellen();
     startZeigen({eyebrow:'Scan',titel:sc.name,text:String(e&&e.message||e),knoepfe:S.dir?[{text:'Neu einlesen',primary:true,aktion:()=>neuEinlesen()},K.ordner]:[K.ordner,K.datei]});
@@ -937,7 +1235,7 @@ async function scanZeigen(pfad){
 /* ---------- Projekt öffnen ---------- */
 function allesLeeren(){
   ladeLauf++;modellWeg();
-  flugStopp();Object.assign(S,{dir:null,name:'',nr:'',demo:false,lokal:false,daten:null,dateiStand:null,scans:[],fremd:[],aktiv:null,erster:null,maus:null,gewaehlt:null,probleme:[],info:null,raeume:[],reihe:[],raumAktiv:null,schnittVorRaum:undefined,letzterSchnitt:null,tour:null,ring:null,gespeichertUm:null,speicherFehler:null});
+  flugStopp();Object.assign(S,{dir:null,name:'',nr:'',demo:false,lokal:false,daten:null,dateiStand:null,scans:[],fremd:[],aktiv:null,erster:null,maus:null,gewaehlt:null,probleme:[],info:null,raeume:[],reihe:[],raumAktiv:null,schnittVorRaum:undefined,letzterSchnitt:null,tour:null,ring:null,fotos:null,fotoNr:null,punkteZeigen:false,gespeichertUm:null,speicherFehler:null});
   bedienung(false);arbeit(null);zeichne();
 }
 async function projektOeffnen(dir,zeige){
@@ -998,7 +1296,8 @@ $('scanWahl').onchange=e=>{const l=[...e.target.files];e.target.value='';if(l.le
 async function dateiOeffnen(files){
   const haupt=files.find(f=>LESBAR.test(f.name));if(!haupt){melde('Bitte eine .glb- oder .gltf-Datei wählen (GLTF-Export aus Polycam).',7000);return;}
   allesLeeren();S.lokal=true;S.name=haupt.name;S.daten=leereDaten();
-  const pfad=haupt.name;S.scans=[{pfad,name:haupt.name.replace(/\.[^.]+$/,''),ordner:'',fh:{getFile:async()=>haupt},dir:null,groesse:haupt.size,geaendert:haupt.lastModified}];
+  const pfad=haupt.name,zip=files.find(f=>/\.zip$/i.test(f.name));
+  S.scans=[{pfad,name:haupt.name.replace(/\.[^.]+$/,''),ordner:'',fh:{getFile:async()=>haupt},dir:null,groesse:haupt.size,geaendert:haupt.lastModified,zipFh:zip?{getFile:async()=>zip}:null,zipName:zip?zip.name:null}];
   const lauf=++ladeLauf;S.aktiv=pfad;kopfFuellen(haupt.name,'Einzelne Datei, ohne Projekt');
   try{
     if(!viewerStart())throw Error(T?'Dieser Browser oder Rechner kann kein 3D anzeigen (WebGL fehlt).':'Ein Teil der App fehlt (three.js). Bitte ScanKit neu laden.');
@@ -1006,6 +1305,7 @@ async function dateiOeffnen(files){
     const objekt=await gltfLesen(haupt,async rel=>files.find(f=>gleichName(f.name,rel.split('/').pop()))||null,text);
     if(lauf!==ladeLauf)return;
     modellSetzen(objekt);$('start').classList.add('weg');bedienung(true);schraeg();schnittSetzen(null,false);arbeit(null);seiteFuellen();
+    fotosStarten(S.scans[0],lauf);
   }catch(e){
     if(lauf!==ladeLauf)return;arbeit(null);allesLeeren();seiteFuellen();
     startZeigen({eyebrow:'Scan-Datei',titel:haupt.name,text:String(e&&e.message||e)+(/\.gltf$/i.test(haupt.name)?'\n\nBei einer .gltf-Datei bitte alle Dateien des Exports zusammen auswählen (.gltf, .bin und die Bilder).':''),knoepfe:[K.datei,K.ordner]});
@@ -1042,16 +1342,17 @@ async function ansichtRechnen(){
 }
 const dateiName=t=>String(t).replace(/[\\/:*?"<>|]+/g,' ').replace(/\s+/g,' ').trim()||'Scan';
 async function ansichtAlsFoto(){
-  if(!V.modell)return;const sc=aktiverScan(),rm=S.raeume.find(r=>r.id===S.raumAktiv),basis=dateiName((S.demo?'Beispiel':sc?sc.name:'Scan')+(rm?' - '+rm.name:''));
-  let blob;try{blob=await ansichtRechnen();}catch(e){melde(String(e.message||e),8000);return;}
+  if(!V.modell)return;const sc=aktiverScan(),rm=S.raeume.find(r=>r.id===(S.fotoNr!=null&&S.fotos?S.fotos.frames[S.fotoNr].raum:S.raumAktiv)),basis=dateiName((S.demo?'Beispiel':sc?sc.name:'Scan')+(rm?' - '+rm.name:''));
+  const foto=S.fotoNr!=null&&fotoBereit(),nr=foto?S.fotoNr+1:0;
+  let blob;try{blob=foto?await fotoAlsBlob():await ansichtRechnen();}catch(e){melde(String(e.message||e),8000);return;}
   if(S.demo||S.lokal){
-    const a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=basis+' - Ansicht 1.jpg';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);
+    const a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=basis+(foto?' - Aufnahme '+nr:' - Ansicht 1')+'.jpg';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);
     melde((S.demo?'Beispiel: ':'')+'Die Ansicht wurde heruntergeladen. In einem Projekt landet sie in „Fotos\\'+ANSICHT_ORDNER+'“.',8000);return;}
   try{
     if(!(await schreibrecht(S.dir,true)))throw Error('kein Schreibzugriff auf den Projektordner');
     let fotos=await ordnerFinden(S.dir,'Fotos');if(!fotos)fotos=await S.dir.getDirectoryHandle('Fotos',{create:true});
     let ziel=await ordnerFinden(fotos,ANSICHT_ORDNER);if(!ziel)ziel=await fotos.getDirectoryHandle(ANSICHT_ORDNER,{create:true});
-    let n=1,name;for(;;n++){name=`${basis} - Ansicht ${n}.jpg`;if(!(await dateiFinden(ziel,name)))break;}   // nie überschreiben
+    let n=1,name;for(;;n++){name=foto?`${basis} - Aufnahme ${nr}${n>1?' ('+n+')':''}.jpg`:`${basis} - Ansicht ${n}.jpg`;if(!(await dateiFinden(ziel,name)))break;}   // nie überschreiben
     await schreibe(ziel,name,blob);
     melde(`Gespeichert als „${name}“ in „Fotos\\${ANSICHT_ORDNER}“. Die Beschreibung trägst du in FotoKit ein.`,8000);
   }catch(e){melde('Das Foto ließ sich nicht speichern: '+(e&&e.message||e),9000);}

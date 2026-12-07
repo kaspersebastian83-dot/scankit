@@ -5,8 +5,9 @@
 // Alle Anfragen außer an den eigenen Testserver werden blockiert und gezählt (die App muss ohne Internet laufen).
 const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('node:http'),path=require('node:path'),{chromium}=require('playwright');
 const {testScan}=require('./testscan.cjs');
+const {glbBauen,rohdatenZip}=require('./testrohdaten.cjs');
 const root=path.join(__dirname,'..'),out=path.join(__dirname,'out');fs.mkdirSync(out,{recursive:true});
-const PROJ='26.0700 Teststr. Testdorf Dr.Ka',LEER='26.0701 Ohnescan Dr.Ka',ALT='25.0100 Altbau Dr.Ka';
+const PROJ='26.0700 Teststr. Testdorf Dr.Ka',FOTO='26.0702 Fotostr. Testdorf Dr.Ka',LEER='26.0701 Ohnescan Dr.Ka',ALT='25.0100 Altbau Dr.Ka';
 const schritt=t=>console.log('✓ '+t);
 (async()=>{
   const server=http.createServer((req,res)=>{const f=path.join(root,decodeURIComponent(new URL(req.url,'http://x').pathname).replace(/^\/+/,'')||'index.html');
@@ -239,6 +240,49 @@ const schritt=t=>console.log('✓ '+t);
   assert.match(await page.locator('#seite').textContent(),/„Raum\.glb“ gibt es im Ordner „Scans“ schon mit anderem Inhalt/);
   assert.equal(await lies('_Spektron/ScanKit/_ScanKit.json').then(d=>JSON.parse(d.text).fremd),'von woanders');
   schritt('„Scans hinzufügen …“ kopiert nach „Scans“ und überschreibt nichts');
+
+  // ---- Fotos der Aufnahme: ZIP mit Polycam-Rohdaten neben dem Scan (erfundene L-Wohnung, Aufnahme gedreht und verschoben) ----
+  const jpegs=(await page.evaluate(()=>{const o=[];for(let i=0;i<6;i++){const c=document.createElement('canvas');c.width=320;c.height=240;const x=c.getContext('2d');
+    x.fillStyle=`hsl(${i*60},60%,55%)`;x.fillRect(0,0,320,240);o.push(c.toDataURL('image/jpeg',.8).split(',')[1]);}return o;})).map(x=>Buffer.from(x,'base64'));
+  const roh=rohdatenZip(jpegs),grund=glbBauen();
+  await page.evaluate(async([FOTO,g,z])=>{const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),schreibe=async(d,n,t)=>{const w=await (await d.getFileHandle(n,{create:true})).createWritable();await w.write(t);await w.close();};
+    const archiv=await (await navigator.storage.getDirectory()).getDirectoryHandle('Mosaik Archivordner'),pj=await archiv.getDirectoryHandle(FOTO,{create:true});
+    await schreibe(await pj.getDirectoryHandle('_Spektron',{create:true}),'_Projekt.json','{}');const sc=await pj.getDirectoryHandle('Scans',{create:true});
+    await schreibe(sc,'Grundriss.glb',bytes(g));await schreibe(sc,'Grundriss.zip',bytes(z));await schreibe(sc,'Anderes.zip','keine ZIP');},[FOTO,b64(grund),b64(roh.zip)]);
+  await page.goto(url+'#projekt='+encodeURIComponent(FOTO));await page.reload();await bereit();
+  assert.deepEqual(await page.evaluate(()=>[S.scans.map(s=>s.zipName),S.fremd]),[['Grundriss.zip'],['Anderes.zip']]);
+  await page.waitForFunction(()=>S.fotos&&/fertig|fehler/.test(S.fotos.stand),null,{timeout:30000});
+  const fx=await page.evaluate(()=>({...S.fotos.lage,n:S.fotos.frames.length,fehler:S.fotos.fehler}));
+  assert.equal(fx.fehler,null);assert.equal(fx.n,roh.anzahl);
+  const dw=Math.abs(((fx.a-roh.lage.a)%(2*Math.PI)+3*Math.PI)%(2*Math.PI)-Math.PI);
+  assert.ok(dw<.005&&Math.abs(fx.tx-roh.lage.tx)<.03&&Math.abs(fx.tz-roh.lage.tz)<.03&&Math.abs(fx.dy-roh.lage.dy)<.03,'Lage der Fotos falsch: '+JSON.stringify(fx)+' statt '+JSON.stringify(roh.lage));
+  assert.ok(fx.passung>.8);assert.match(await page.locator('#fotoPassung').textContent(),/liegen auf dem Grundriss/);
+  // Foto zeigen: Kamera an der Stelle der Aufnahme, ← → blättern, Esc zurück
+  const vorher=await page.evaluate(()=>V.camera.position.toArray());
+  await page.click('#bFotos');await page.waitForFunction(()=>S.fotoNr===0);await page.keyboard.press('ArrowRight');await page.keyboard.press('ArrowRight');await page.keyboard.press('ArrowRight');
+  await page.waitForFunction(()=>S.fotoNr===3);assert.match(await page.locator('#fotoName').textContent(),/Foto 4 von 36 · Küche/);
+  const kp=await page.evaluate(()=>V.camera.position.clone().sub(V.modell.position).toArray()),st=roh.standorte[3];
+  assert.ok(Math.hypot(kp[0]-st[0],kp[1]-1.45,kp[2]-st[1])<.03,'Kamera nicht an der Aufnahmestelle: '+kp);
+  assert.ok(await page.locator('#fotoBild').isVisible()&&await page.locator('#fotoLeiste').isVisible());
+  assert.ok(Math.abs(await page.evaluate(()=>S.fotos.frames[3].kipp)-Math.PI/2)<.01,'hochkant nicht erkannt');
+  await page.click('#bFoto');await page.waitForFunction(()=>/Aufnahme 4/.test(document.getElementById('melden').textContent),null,{timeout:8000});
+  const gespeichert=await lies('Fotos/Scan Ansichten/Grundriss - Küche - Aufnahme 4.jpg',FOTO).catch(()=>null)||await liste('Fotos/Scan Ansichten',FOTO);
+  assert.ok(gespeichert&&(gespeichert.size>1000||String(gespeichert).includes('Aufnahme 4')),'Foto nicht gespeichert: '+JSON.stringify(gespeichert));
+  await shot('07-foto');
+  await page.keyboard.press('Escape');assert.equal(await page.evaluate(()=>S.fotoNr),null);assert.equal(await page.locator('#fotoBild').isVisible(),false);
+  const nachher=await page.evaluate(()=>V.camera.position.toArray());assert.ok(Math.hypot(...nachher.map((v,k)=>v-vorher[k]))<.01,'Blick nach dem Foto nicht zurück');
+  // „Foto von hier“ im Flur nimmt eine Aufnahme aus dem Flur
+  await page.click('.raum >> text=Flur');await page.waitForFunction(()=>S.raumAktiv&&!V.anim,null,{timeout:8000});
+  await page.click('#fFoto');await page.waitForFunction(()=>S.fotoNr!=null);assert.ok(await page.evaluate(()=>S.fotos.frames[S.fotoNr].raum===S.raumAktiv),'Foto von hier aus einem anderen Raum');
+  await page.click('#fotoZu');
+  // Farbpunkte
+  await page.check('#punkteZeigen');await page.waitForFunction(()=>V.punkte&&V.punkte.userData.fertig,null,{timeout:30000});
+  assert.ok(await page.evaluate(()=>V.punkte.geometry.attributes.position.count)>5000);
+  const naheWand=await page.evaluate(()=>{const a=V.punkte.geometry.attributes.position;let n=0,k=0;for(let i=0;i<a.count;i+=37){const x=a.getX(i),y=a.getY(i),z=a.getZ(i);if(y<.3||y>2.2)continue;k++;
+    if(Math.min(Math.abs(x),Math.abs(x-4),Math.abs(z),Math.abs(z-7),Math.abs(z-3)+(x<1.5?0:9),Math.abs(x-1.5)+(z>3?0:9))<.03)n++;}return n/k;});
+  assert.ok(naheWand>.7,'Farbpunkte liegen nicht auf den Wänden: '+naheWand);
+  await page.uncheck('#punkteZeigen');assert.equal(await page.evaluate(()=>V.punkte.visible),false);
+  schritt('Fotos: ZIP neben dem Scan erkannt, Lage gefunden, Foto an der Aufnahmestelle, blättern, speichern, „Foto von hier“, Farbpunkte');
 
   // ---- Projekt ohne Scans, Projekt vor Spektron ----
   await page.goto(url+'#projekt='+encodeURIComponent(LEER));await page.reload();

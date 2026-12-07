@@ -14,6 +14,27 @@ Aus der Projektzentrale: `#projekt=<Ordnername>` – der Archivordner kommt wie 
 Entwurf und Entscheidungen: Claude-Doc „ScanKit – Entwurf für die erste Fassung“ (07.12.2026, S1–S9). Basti am 07.12.2026:
 „Okay, build it in the first version, please.“ – gebaut nach den Empfehlungen S1–S6.
 
+## 0.4.0 (07.12.2026) – echte Fotos der Aufnahme im Rundgang
+
+Basti hat die Rohdaten seiner Polycam-Aufnahme als ZIP hochgeladen und gesagt „ok, dann bitte baue das tool“. Gebaut: echte Fotos
+im Rundgang (Punkt 1) und die Farbpunkt-Ebene (Punkt 2). Flächen je Raum, Kanten, offene Türen erst nach seinem OK.
+
+- **Rohdaten-ZIP neben den Scan legen:** liegt im Ordner „Scans“ eine ZIP mit demselben Namen wie das Modell
+  (z. B. `Erdgeschoss.glb` und `Erdgeschoss.zip`), liest ScanKit daraus die Fotos der Aufnahme. Bei „Scan-Datei öffnen“ beide Dateien
+  zusammen auswählen. Gelesen werden `keyframes/cameras`, `images`, `depth`, `confidence` – der Ordner `location` (Ort) wird nicht
+  angefasst. Alles bleibt im Browser.
+- **Automatisch eingepasst:** Polycam legt Rohdaten und Grundriss-Modell nicht deckungsgleich ab (gedreht und verschoben). ScanKit
+  vergleicht die Wandpunkte aus den Tiefenbildern mit den Wänden des Modells und dreht/verschiebt die Aufnahme passend. In der
+  Seitenleiste steht, wie viel der Wandpunkte auf einer Wand liegen (unter 35 % kommt eine Warnung).
+- **Foto-Ansicht:** im Raum „📷 Foto von hier“ zeigt die Aufnahme, die dem Standpunkt am nächsten ist und in dieselbe Richtung schaut.
+  Die Kamera steht dann genau dort, wo das Handy war; das Foto liegt über dem Modell. Leiste unten: Schieber über alle Aufnahmen,
+  ◀ ▶, Abspielen, „Mischen“ (Foto halb durchsichtig über dem Modell), „Foto speichern“ (das echte Foto, Name mit Raum und
+  Aufnahme-Nummer). Esc oder ✕ zurück. Im Grundriss oben links ist der Aufnahmeweg orange gestrichelt.
+- **Farbpunkte (Haken, aus):** aus den Tiefenbildern und Fotos ein Punktbild in echten Farben über dem Modell. Rechnet ein paar
+  Sekunden; braucht viel Speicher.
+- Test mit erfundenen Daten (`tests/testrohdaten.cjs`: L-förmiger Grundriss, 36 Aufnahmen, bekannte Drehung und Verschiebung).
+  Echte Scans und Rohdaten kommen nie ins Repo.
+
 ## 0.3.0 (07.12.2026) – besserer Rundgang im Raum
 
 Basti hat die Polycam-Bezahlansicht „Walkthrough“ gezeigt und mehr Sicht und Übersicht im Rundgang gewünscht. Vorschläge R1–R9,
