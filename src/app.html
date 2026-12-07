@@ -1,0 +1,732 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ScanKit – Spektron</title>
+<!--
+  ScanKit – der 3D-Scan des Schadenorts (Spektron). Eine einzige Datei, offline, ohne Server.
+  Zeigt die 3D-Scans eines Projekts (Polycam-Export „GLTF“: .glb oder .gltf) aus dem Ordner „Scans“ (auch Unterordner).
+  Ansehen (drehen, zoomen, „Von oben“, „Decke abschneiden“), Messen (zwei Punkte → Abstand als Richtwert) und
+  „Ansicht als Foto“ (normales Foto nach „Fotos/Scan Ansichten“, erscheint in FotoKit).
+  Messungen und Einstellungen stehen in „_Spektron/ScanKit/_ScanKit.json“. Die Scan-Dateien werden nie verändert oder gelöscht.
+  3D-Anzeige: three.js 0.187.0 (MIT-Lizenz, © three.js authors, https://threejs.org) samt Draco-Entpacker (Apache-2.0, © Google) –
+  unverändert gebündelt und eingebettet, siehe vendor/.
+  Gebaut aus src/app.html mit tools/bauen.mjs – bitte nicht index.html von Hand ändern.
+-->
+<style>
+:root{--bg:#eef4fb;--panel:#fff;--line:#dce8f5;--line2:#c2d6ec;--text:#21303e;--muted:#56697d;--accent:#3f7cc0;--accent2:#356aa8;--logo:#363A90;
+  --gelb:#fff6d6;--gelbRand:#e8c860;--rot:#b3261e;--mass:#ffd34d;
+  --sans:'IBM Plex Sans',"Segoe UI",system-ui,sans-serif}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font-family:var(--sans);color:var(--text);background:var(--bg);display:flex;flex-direction:column;overflow:hidden}
+button{font:inherit;cursor:pointer}
+[hidden]{display:none!important}
+header{background:var(--panel);border-bottom:1px solid var(--line2);display:flex;align-items:center;gap:12px;padding:8px 16px;flex:none;flex-wrap:wrap}
+header svg{width:34px;height:34px;flex:none}
+.brand b{font-size:18px;letter-spacing:.2px}
+.brand span{display:block;font-size:12px;color:var(--muted);margin-top:-2px}
+.brand small{font-size:11px;font-weight:500;color:var(--muted);background:#eef4fb;border:1px solid var(--line);border-radius:6px;padding:1px 6px;margin-left:4px;vertical-align:2px}
+#projekt{margin-left:6px;padding-left:14px;border-left:1px solid var(--line2);min-width:0;flex:1}
+#projekt b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#projekt span{font-size:12px;color:var(--muted)}
+.btn{border:1px solid var(--line2);background:#fff;color:var(--text);border-radius:8px;padding:8px 13px;font-size:14px;white-space:nowrap;text-decoration:none;display:inline-block}
+.btn:hover{background:#f4f9fe;border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.btn.primary:hover{background:var(--accent2)}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.klein{padding:4px 9px;font-size:13px}
+.btn:focus-visible,input:focus-visible,button:focus-visible{outline:3px solid #9cc3ee;outline-offset:1px}
+.modus{display:inline-flex;border:1px solid var(--line2);border-radius:8px;overflow:hidden}
+.modus button{border:0;background:#fff;padding:8px 14px;font-size:14px;color:var(--text)}
+.modus button.an{background:var(--accent2);color:#fff;font-weight:600}
+.modus button:disabled{opacity:.45;cursor:default}
+header .hilfe{font-size:13px;color:var(--muted);white-space:nowrap;text-decoration:none}
+header .hilfe:hover{color:var(--accent)}
+main{flex:1;display:flex;min-height:0}
+#bild{flex:1;position:relative;background:#0b1522;min-width:0;display:flex;flex-direction:column}
+#flaeche{flex:1;position:relative;min-height:0;overflow:hidden}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#bild.messen #gl{cursor:crosshair}
+#lage{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#lage text{font:700 14px var(--sans);fill:#21303e}
+#leiste{flex:none;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 12px;background:#14202f;border-top:1px solid #2b3d52;color:#e6eef8;font-size:14px}
+#leiste .btn{background:#1d2d41;border-color:#6c8fb8;color:#fff}
+#leiste .btn:hover{background:#27405e}
+#leiste .btn.primary{background:var(--accent);border-color:var(--accent);margin-left:auto}
+#leiste input[type=range]{flex:1 1 140px;max-width:260px;accent-color:#6aa5e6}
+#schnittText{min-width:210px;color:#cfe3fb}
+#seite{width:330px;flex:none;background:var(--panel);border-left:1px solid var(--line2);overflow:auto;padding:12px 14px 24px}
+#seite h3{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:16px 0 6px;font-weight:600}
+#seite h3:first-child{margin-top:0}
+.scan{display:flex;gap:9px;align-items:center;padding:7px;border:1px solid var(--line);border-radius:9px;width:100%;text-align:left;background:#fff;color:var(--text);margin-bottom:5px}
+.scan:hover{background:#f4f9fe}
+.scan.akt{border-color:var(--accent);background:#eef5fd}
+.scan i{width:42px;height:36px;border-radius:5px;background:#0b1522;color:#9cc3ee;font:700 11px var(--sans);display:flex;align-items:center;justify-content:center;flex:none;font-style:normal}
+.scan .t{flex:1;min-width:0}
+.scan .t b{display:block;font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scan .t span{font-size:12px;color:var(--muted)}
+.gelb{background:var(--gelb);border:1px solid var(--gelbRand);border-radius:8px;padding:8px 10px;font-size:13px;line-height:1.45;margin:8px 0}
+.gelb b{font-weight:600}
+.reihe{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.leise{font-size:13px;color:var(--muted);line-height:1.45;margin:6px 0}
+.mz{display:flex;align-items:center;flex-wrap:wrap;gap:4px 7px;padding:5px 0;border-bottom:1px solid var(--line)}
+.mz.akt{background:#fff9e2}
+.mz i{width:12px;height:12px;border-radius:50%;background:var(--mass);border:1px solid #8a6d00;flex:none}
+.mz input{flex:1 1 calc(100% - 24px);min-width:0;font:inherit;font-size:14px;padding:5px 7px;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--text)}
+.mz input:hover,.mz input:focus{border-color:var(--line2);background:#fff}
+.mz b{font-size:14px;white-space:nowrap;margin-left:auto}
+.mz button{border:1px solid var(--line2);background:#fff;border-radius:6px;font-size:13px;line-height:1;padding:5px 8px;color:var(--rot)}
+.haken{display:flex;gap:7px;align-items:center;font-size:13px;margin:8px 0}
+#hinweis{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:rgba(20,30,45,.92);color:#fff;padding:9px 16px;border-radius:9px;font-size:14px;z-index:5;display:none;max-width:80%;text-align:center;pointer-events:none}
+#hinweis.auf{display:block}
+#start{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:var(--bg);z-index:6;padding:20px;overflow:auto}
+#start.weg{display:none}
+#start .karte{background:#fff;border:1px solid var(--line2);border-radius:14px;max-width:580px;padding:26px 28px;box-shadow:0 8px 30px rgba(30,60,100,.08)}
+#start .eyebrow{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+#start h2{margin:4px 0 10px;font-size:22px}
+#start p{line-height:1.5;margin:0 0 16px;white-space:pre-line}
+#start .knoepfe{display:flex;gap:8px;flex-wrap:wrap}
+#start .btn{padding:11px 18px;font-size:15px}
+#arbeit{position:absolute;inset:0;background:rgba(238,244,251,.94);z-index:8;display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px;font-size:15px;text-align:center;padding:20px}
+#arbeit.auf{display:flex}
+#arbeit .balken{width:280px;height:8px;background:#d8e4f1;border-radius:4px;overflow:hidden}
+#arbeit .balken i{display:block;height:100%;background:var(--accent);width:0}
+#melden{position:fixed;left:50%;bottom:72px;transform:translateX(-50%);background:#21303e;color:#fff;padding:10px 18px;border-radius:9px;font-size:14px;z-index:20;display:none;max-width:86%;pointer-events:none}
+#melden.auf{display:block}
+#stand{font-size:12px;color:var(--muted);margin-top:14px}
+@media (max-width:760px){main{flex-direction:column}#seite{width:auto;height:40%;border-left:0;border-top:1px solid var(--line2)}#projekt{display:none}#schnittText{min-width:0}}
+</style>
+</head>
+<body>
+<header>
+  <!--@@LOGO@@-->
+  <div class="brand"><b>ScanKit <small id="version" title="Version">v0.0.0</small></b><span>Der 3D-Scan des Schadenorts · Spektron</span></div>
+  <div id="projekt"><b id="pName">–</b><span id="pInfo"></span></div>
+  <div class="modus" role="group" aria-label="Werkzeug"><button id="mAnsehen" class="an" type="button" aria-pressed="true">Ansehen</button><button id="mMessen" type="button" aria-pressed="false" disabled>Messen</button></div>
+  <button class="btn" id="ordner" type="button">Projektordner öffnen</button>
+  <button class="btn" id="dateiKnopf" type="button" title="Eine einzelne Scan-Datei ansehen, ohne Projekt. Messungen werden dabei nicht gespeichert.">Scan-Datei öffnen …</button>
+  <a class="hilfe" id="lnkHilfe" href="../aidkit/" target="aidkit" rel="noopener" title="Spektron-Handbuch">Handbuch</a>
+</header>
+<main>
+  <div id="bild">
+    <div id="flaeche">
+      <canvas id="gl" aria-label="3D-Ansicht des Scans. Ziehen dreht, Mausrad zoomt."></canvas>
+      <svg id="lage" aria-hidden="true"></svg>
+      <div id="hinweis" role="status"></div>
+      <div id="arbeit" role="status"><div id="arbeitText">Bitte warten …</div><div class="balken"><i id="arbeitBalken"></i></div></div>
+      <div id="start"><div class="karte">
+        <div class="eyebrow" id="sEyebrow"></div>
+        <h2 id="sTitel">3D-Scan ansehen</h2>
+        <p id="sText">Öffne einen Projektordner. ScanKit zeigt die 3D-Scans aus dem Ordner „Scans“: drehen, hineinzoomen, Abstände messen und einen Blick als Foto speichern.</p>
+        <div class="knoepfe" id="sKnoepfe"></div>
+      </div></div>
+    </div>
+    <div id="leiste" hidden>
+      <button class="btn" id="bOben" type="button" title="Blick senkrecht von oben, wie ein Grundriss">Von oben</button>
+      <button class="btn" id="bSchraeg" type="button" title="Das ganze Modell schräg von oben">Schräg</button>
+      <label for="schnitt">Decke abschneiden</label>
+      <input type="range" id="schnitt" min="0" max="100" step="1" value="100">
+      <span id="schnittText">ganzes Modell</span>
+      <button class="btn primary" id="bFoto" type="button" title="Speichert genau diesen Blick als normales Foto in „Fotos\Scan Ansichten“ – für die Bilddoku im Bericht">Ansicht als Foto</button>
+    </div>
+  </div>
+  <aside id="seite"></aside>
+</main>
+<div id="melden" role="alert"></div>
+<input type="file" id="dateiWahl" accept=".glb,.gltf,.bin,.jpg,.jpeg,.png,.webp" multiple hidden>
+<input type="file" id="scanWahl" accept=".glb,.gltf,.bin,.jpg,.jpeg,.png,.webp" multiple hidden>
+
+<script>
+/*@@THREE_JS@@*/
+</script>
+<script type="text/plain" id="dracoJs">
+/*@@DRACO_JS@@*/
+</script>
+<script type="text/plain" id="dracoWasm">/*@@DRACO_WASM@@*/</script>
+<script>
+/*@@SPEKTRON_ORDNER@@*/
+</script>
+<script>
+'use strict';
+const VERSION='0.1.0';
+const FORMAT='spektron-scankit',FORMAT_VERSION=1;
+const APP_ORDNER='ScanKit',DATEI='_ScanKit.json',VORHER='_ScanKit.vorher.json';
+const SCAN_ORDNER='Scans',ANSICHT_ORDNER='Scan Ansichten';
+const FOTO_BREITE=2400;            // „Ansicht als Foto“: Zielbreite in Bildpunkten
+const GROB_KANTE=2048;             // „Farben gröber“: längste Kante je Farbbild
+const GROB_AB=96e6;                // ab so vielen Bildpunkten Farbbild insgesamt wird automatisch gröber gezeigt
+const SO=globalThis.SpektronOrdner||null,T=globalThis.SK3||null;
+const $=id=>document.getElementById(id);
+$('version').textContent='v'+VERSION;
+const WEBGL=(()=>{try{const c=document.createElement('canvas');return !!(c.getContext('webgl2')||c.getContext('webgl'));}catch{return false;}})();
+
+/* ---------- Zustand ---------- */
+const S={
+  dir:null,name:'',nr:'',
+  demo:false,lokal:false,
+  daten:null,          // wie _ScanKit.json
+  dateiStand:null,     // lastModified der _ScanKit.json beim letzten Lesen/Schreiben (Schutz vor Überschreiben)
+  scans:[],            // [{pfad,name,fh,dir,groesse,geaendert}]
+  fremd:[],            // Dateien im Ordner „Scans“, die ScanKit nicht lesen kann
+  aktiv:null,          // pfad des gezeigten Scans
+  modus:'ansehen',
+  erster:null,         // Messen: erster Punkt [x,y,z] (Modell-Koordinaten)
+  maus:null,           // Messen: Mauslage für die Vorschau-Linie
+  gewaehlt:null,       // id der hervorgehobenen Messung
+  probleme:[],
+  info:null,           // {dreiecke,grob,groesse:[x,y,z]}
+  speichernTimer:null,gespeichertUm:null,speicherFehler:null
+};
+/* ---------- 3D ---------- */
+const V={renderer:null,scene:null,camera:null,controls:null,modell:null,groesse:null,schnitt:null,wartet:false,verloren:false};
+
+/* ---------- kleine Helfer ---------- */
+function melde(t,ms=5000){const m=$('melden');m.textContent=t;m.classList.add('auf');clearTimeout(melde.t);melde.t=setTimeout(()=>m.classList.remove('auf'),ms);}
+function arbeit(text,anteil){const a=$('arbeit');if(text==null){a.classList.remove('auf');return;}a.classList.add('auf');$('arbeitText').textContent=text;$('arbeitBalken').style.width=Math.round((anteil||0)*100)+'%';}
+const naechstesBild=()=>new Promise(ok=>requestAnimationFrame(()=>setTimeout(ok,0)));
+const istProjekt=name=>/^\d{2}\.\d{2,6}(?:[\s_-]|$)/.test(String(name).normalize('NFC').trim());
+const projektNr=name=>SO?SO.projektNr(name):(String(name).match(/^\d{2}\.\d{2,6}/)||[''])[0];
+const gleichName=(a,b)=>String(a).normalize('NFC').toLowerCase()===String(b).normalize('NFC').toLowerCase();
+const komma=(x,n=2)=>x.toFixed(n).replace('.',',');
+const meter=m=>'ca. '+komma(Math.round(m*100)/100)+' m';
+const mb=b=>b>=1048576?komma(b/1048576,b>=10485760?0:1)+' MB':Math.max(1,Math.round(b/1024))+' KB';
+const datum=ms=>{const d=new Date(ms),z=n=>String(n).padStart(2,'0');return `${z(d.getDate())}.${z(d.getMonth()+1)}.${d.getFullYear()}`;};
+const r3=x=>Math.round(x*1000)/1000;
+const abstand=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
+function el(tag,attrs,...kinder){const e=document.createElement(tag);for(const [k,v] of Object.entries(attrs||{})){if(v==null||v===false)continue;if(k==='class')e.className=v;else if(k.startsWith('on'))e[k]=v;else if(k==='text')e.textContent=v;else e.setAttribute(k,v===true?'':v);}
+  for(const k of kinder.flat())if(k!=null&&k!==false)e.append(k);return e;}
+async function ordnerFinden(dir,name){try{return await dir.getDirectoryHandle(name);}catch{}try{for await(const h of dir.values())if(h.kind==='directory'&&gleichName(h.name,name))return h;}catch{}return null;}
+async function dateiFinden(dir,name){try{return await dir.getFileHandle(name);}catch{return null;}}
+async function schreibe(dir,name,inhalt){const fh=await dir.getFileHandle(name,{create:true}),w=await fh.createWritable();try{await w.write(inhalt);await w.close();}catch(e){try{await w.abort();}catch{}throw e;}return fh;}
+async function schreibrecht(h,fragen){const o={mode:'readwrite'};try{if(!h.queryPermission||await h.queryPermission(o)==='granted')return true;return !!(fragen&&h.requestPermission)&&await h.requestPermission(o)==='granted';}catch{return false;}}
+
+/* ---------- ScanKit-Datei ---------- */
+function leereDaten(){return{format:FORMAT,version:FORMAT_VERSION,app:'ScanKit '+VERSION,projekt:S.nr||'',geaendert:null,zaehler:{messung:0},messungenImFoto:true,scans:{}};}
+/** Gelesene Datei prüfen und in die bekannte Form bringen. Unbekannte Felder bleiben erhalten. */
+function datenPruefen(o){
+  if(!o||typeof o!=='object'||o.format!==FORMAT)throw Error('Die Datei „'+DATEI+'“ ist keine ScanKit-Datei.');
+  if(typeof o.version!=='number'||o.version>FORMAT_VERSION)throw Error('Die ScanKit-Datei stammt aus einer neueren ScanKit-Fassung. Bitte ScanKit neu laden (Strg + F5).');
+  o.zaehler=o.zaehler&&typeof o.zaehler==='object'?o.zaehler:{};o.scans=o.scans&&typeof o.scans==='object'&&!Array.isArray(o.scans)?o.scans:{};
+  if(typeof o.messungenImFoto!=='boolean')o.messungenImFoto=true;
+  const punkt=p=>Array.isArray(p)&&p.length===3&&p.every(Number.isFinite);let max=0;
+  for(const s of Object.values(o.scans)){if(!s||typeof s!=='object')continue;
+    s.messungen=Array.isArray(s.messungen)?s.messungen.filter(m=>m&&typeof m.id==='string'&&punkt(m.a)&&punkt(m.b)):[];
+    for(const m of s.messungen){m.name=String(m.name||'Messung');max=Math.max(max,+(/^m(\d+)$/.exec(m.id)||[])[1]||0);}
+    if(!(Number.isFinite(s.schnitt)&&s.schnitt>0))delete s.schnitt;}
+  o.zaehler.messung=Math.max(+o.zaehler.messung||0,max);   // Kennungen werden nie neu vergeben
+  return o;
+}
+/** Eintrag des gezeigten Scans (wird bei Bedarf angelegt). */
+function scanDaten(anlegen){if(!S.daten||!S.aktiv)return null;let s=S.daten.scans[S.aktiv];if(!s&&anlegen)s=S.daten.scans[S.aktiv]={messungen:[]};return s||null;}
+const messungen=()=>{const s=scanDaten(false);return s?s.messungen:[];};
+const aktiverScan=()=>S.scans.find(s=>s.pfad===S.aktiv)||null;
+
+async function skOrdner(anlegen){
+  if(!S.dir)return null;
+  const sp=await SO.spektronDir(S.dir,anlegen);if(!sp)return null;
+  try{return await sp.getDirectoryHandle(APP_ORDNER,{create:!!anlegen});}catch{return null;}
+}
+async function datenLesen(){
+  S.daten=leereDaten();S.dateiStand=null;
+  const sk=await skOrdner(false),fh=sk&&await dateiFinden(sk,DATEI);if(!fh)return;
+  const f=await fh.getFile();let o;try{o=JSON.parse(await f.text());}catch{throw Error('Die Datei „'+DATEI+'“ ist beschädigt. Die Fassung davor liegt daneben als „'+VORHER+'“.');}
+  S.daten=datenPruefen(o);S.dateiStand=f.lastModified;
+}
+function speichern(){if(S.demo||S.lokal){standZeigen();return;}clearTimeout(S.speichernTimer);S.speichernTimer=setTimeout(()=>speichernJetzt().catch(()=>{}),700);standZeigen('wird gespeichert …');}
+async function speichernJetzt(){
+  clearTimeout(S.speichernTimer);if(S.demo||S.lokal||!S.dir||!S.daten)return;
+  try{
+    const sk=await skOrdner(true);if(!sk)throw Error('Der Ordner „_Spektron\\ScanKit“ lässt sich nicht anlegen.');
+    const alt=await dateiFinden(sk,DATEI);
+    if(alt){
+      const af=await alt.getFile();
+      // Jemand anderes (anderer PC, zweites Fenster) hat seit unserem Lesen gespeichert → nicht überschreiben
+      if(S.dateiStand!=null&&af.lastModified!==S.dateiStand){S.speicherFehler='anders';standZeigen();
+        startZeigen({eyebrow:'Nicht gespeichert',titel:'Die Messungen wurden inzwischen woanders geändert',text:'Jemand hat die Messungen dieses Projekts an einem anderen PC oder in einem anderen Fenster gespeichert, nachdem du es hier geöffnet hast. Damit nichts verloren geht, speichert ScanKit deine letzte Änderung nicht.\n\nLade das Projekt neu und mach die Änderung dann noch einmal.',knoepfe:[{text:'Projekt neu laden',primary:true,aktion:()=>neuEinlesen()}]});
+        return;}
+      await schreibe(sk,VORHER,await af.text());
+    }
+    S.daten.app='ScanKit '+VERSION;S.daten.projekt=S.nr;S.daten.geaendert=new Date().toISOString();
+    const fh=await schreibe(sk,DATEI,JSON.stringify(S.daten,null,1));
+    S.dateiStand=(await fh.getFile()).lastModified;S.gespeichertUm=new Date();S.speicherFehler=null;
+  }catch(e){S.speicherFehler=e&&e.message||String(e);melde('Speichern fehlgeschlagen: '+S.speicherFehler,9000);}
+  standZeigen();
+}
+function standZeigen(text){
+  const e=$('stand');if(!e)return;
+  if(S.demo){e.textContent='Beispiel – Änderungen werden nicht gespeichert.';return;}
+  if(S.lokal){e.textContent='Einzelne Datei ohne Projekt – Messungen werden nicht gespeichert.';return;}
+  if(text){e.textContent=text;return;}
+  if(S.speicherFehler){e.textContent='Nicht gespeichert'+(S.speicherFehler==='anders'?'':': '+S.speicherFehler);return;}
+  const z=n=>String(n).padStart(2,'0');
+  e.textContent=S.gespeichertUm?`Gespeichert um ${z(S.gespeichertUm.getHours())}:${z(S.gespeichertUm.getMinutes())} Uhr in „_Spektron\\ScanKit“.`:'Messungen werden in „_Spektron\\ScanKit“ gespeichert.';
+}
+
+/* ---------- Scans im Projektordner ---------- */
+const LESBAR=/\.(glb|gltf)$/i,FREMD=/\.(zip|obj|fbx|stl|dae|usdz|ply|las|laz|xyz|pts|dxf)$/i;
+/** Alle Scans unter „Scans“ (bis 3 Ebenen tief, Ordner mit „_“ oder „.“ vorn zählen nicht). Pfad relativ zu „Scans“ mit „/“. */
+async function scansLesen(){
+  S.scans=[];S.fremd=[];
+  const wurzel=await ordnerFinden(S.dir,SCAN_ORDNER);if(!wurzel)return false;
+  const lauf=async(d,vor,tiefe)=>{
+    for await(const h of d.values()){
+      if(h.kind==='directory'){if(tiefe<3&&!/^[_.]/.test(h.name))await lauf(h,vor+h.name+'/',tiefe+1);continue;}
+      if(LESBAR.test(h.name)){const f=await h.getFile();S.scans.push({pfad:vor+h.name,name:h.name.replace(/\.[^.]+$/,''),ordner:vor.replace(/\/$/,''),fh:h,dir:d,groesse:f.size,geaendert:f.lastModified});}
+      else if(FREMD.test(h.name))S.fremd.push(vor+h.name);
+    }
+  };
+  await lauf(wurzel,'',0);
+  S.scans.sort((a,b)=>a.pfad.localeCompare(b.pfad,'de',{numeric:true}));
+  return true;
+}
+
+/* ---------- Datei lesen und Modell aufbauen ---------- */
+let dracoUrls=null;
+function dracoUrl(name){
+  if(!dracoUrls){const b=atob($('dracoWasm').textContent.trim()),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);
+    dracoUrls={'draco_wasm_wrapper.js':URL.createObjectURL(new Blob([$('dracoJs').textContent],{type:'text/javascript'})),'draco_decoder.wasm':URL.createObjectURL(new Blob([u],{type:'application/wasm'}))};}
+  return dracoUrls[name]||null;
+}
+async function liesBytes(file,text){
+  let u;try{u=new Uint8Array(file.size);}catch{throw Error('Der Scan ist mit '+mb(file.size)+' zu groß für den Arbeitsspeicher dieses Rechners.');}
+  let o=0,zuletzt=0;const r=file.stream().getReader();
+  for(;;){const{done,value}=await r.read();if(done)break;u.set(value,o);o+=value.length;const jetzt=performance.now();if(jetzt-zuletzt>120){zuletzt=jetzt;arbeit(text,.6*o/Math.max(1,file.size));await naechstesBild();}}
+  return u.buffer;
+}
+/** Liest .glb oder .gltf. beidateien(uri) liefert zu einem Verweis in der .gltf die Datei daneben (oder null). */
+async function gltfLesen(file,beidateien,text){
+  const buf=await liesBytes(file,text),urls=new Map(),frei=[];
+  const kopf=new Uint8Array(buf,0,Math.min(4,buf.byteLength)),istGlb=kopf[0]===0x67&&kopf[1]===0x6C&&kopf[2]===0x54&&kopf[3]===0x46;
+  let json=null;
+  if(!istGlb){
+    try{json=JSON.parse(new TextDecoder().decode(buf));}catch{throw Error('Die Datei ist kein lesbarer GLTF-Export (weder .glb noch .gltf).');}
+    const verweise=[...(json.buffers||[]),...(json.images||[])].map(x=>x&&x.uri).filter(u=>typeof u==='string'&&!/^(data|blob):/i.test(u)),fehlt=[];
+    for(const uri of new Set(verweise)){let pfad=uri;try{pfad=decodeURIComponent(uri);}catch{}
+      const f=await beidateien(pfad.replace(/^\.\//,''));if(!f){fehlt.push(pfad);continue;}const u=URL.createObjectURL(f);frei.push(u);urls.set(uri,u);urls.set(pfad,u);}
+    if(fehlt.length)throw Error('Zu dieser .gltf-Datei fehl'+(fehlt.length===1?'t eine Datei':'en Dateien')+' im selben Ordner: '+fehlt.slice(0,4).join(', ')+(fehlt.length>4?' …':'')+'. Bitte den ganzen Export aus Polycam in den Ordner legen.');
+  }
+  arbeit('Modell wird aufgebaut …',.65);await naechstesBild();
+  const manager=new T.LoadingManager();
+  manager.setURLModifier(u=>{if(urls.has(u))return urls.get(u);let d=u;try{d=decodeURIComponent(u);}catch{}return urls.get(d)||u;});
+  const draco=new T.DRACOLoader(manager);draco.setDecoderPath({js:dracoUrl('draco_wasm_wrapper.js'),wasm:dracoUrl('draco_decoder.wasm')});
+  const loader=new T.GLTFLoader(manager);loader.setDRACOLoader(draco);loader.setMeshoptDecoder(T.MeshoptDecoder);
+  try{
+    const gltf=await new Promise((ok,nein)=>loader.parse(buf,'',ok,nein));
+    return gltf.scene||gltf.scenes&&gltf.scenes[0];
+  }catch(e){
+    const t=String(e&&e.message||e);
+    if(/KHR_texture_basisu|KTX2/i.test(t))throw Error('Der Scan nutzt gepackte Farbbilder (KTX2), die ScanKit noch nicht lesen kann. Bitte in Polycam ohne diese Option exportieren – und melde es, damit ScanKit es lernt.');
+    throw Error('Der Scan lässt sich nicht lesen: '+t);
+  }finally{draco.dispose();for(const u of frei)setTimeout(()=>URL.revokeObjectURL(u),30000);}
+}
+
+/* ---------- Anzeige ---------- */
+function viewerStart(){
+  if(V.renderer||!T||!WEBGL)return !!V.renderer;
+  const c=$('gl');
+  V.renderer=new T.WebGLRenderer({canvas:c,antialias:true,powerPreference:'high-performance'});
+  V.renderer.setPixelRatio(Math.min(2,devicePixelRatio||1));
+  V.scene=new T.Scene();V.scene.background=new T.Color('#0b1522');
+  V.scene.add(new T.HemisphereLight(0xffffff,0x8090a0,2.2));const sonne=new T.DirectionalLight(0xffffff,1.6);sonne.position.set(3,6,4);V.scene.add(sonne);
+  V.camera=new T.PerspectiveCamera(50,1,.05,500);
+  V.controls=new T.OrbitControls(V.camera,c);V.controls.enableDamping=false;V.controls.zoomToCursor=true;V.controls.maxPolarAngle=Math.PI;
+  V.controls.addEventListener('change',zeichne);
+  new ResizeObserver(groesseAnpassen).observe($('flaeche'));groesseAnpassen();
+  c.addEventListener('webglcontextlost',e=>{e.preventDefault();V.verloren=true;
+    startZeigen({eyebrow:'3D-Anzeige',titel:'Die Grafikkarte hat aufgegeben',text:'Der Scan ist für diesen Rechner zu schwer, oder der Browser hat die 3D-Anzeige beendet. Lade ScanKit neu (F5) und versuch es an einem Laptop oder PC mit eigener Grafikkarte. Am Terminal über Remote Desktop ist 3D oft zu langsam.',knoepfe:[{text:'ScanKit neu laden',primary:true,aktion:()=>location.reload()}]});});
+  return true;
+}
+function groesseAnpassen(){
+  if(!V.renderer)return;const f=$('flaeche'),w=Math.max(50,f.clientWidth),h=Math.max(50,f.clientHeight);
+  V.renderer.setSize(w,h,false);V.camera.aspect=w/h;V.camera.updateProjectionMatrix();zeichne();
+}
+function zeichne(){if(!V.renderer||V.wartet||V.verloren)return;V.wartet=true;requestAnimationFrame(()=>{V.wartet=false;if(V.verloren)return;V.renderer.render(V.scene,V.camera);lageZeichnen();});}
+function modellWeg(){
+  if(!V.modell)return;V.scene.remove(V.modell);
+  V.modell.traverse(o=>{if(!o.isMesh)return;o.geometry&&o.geometry.dispose();for(const m of [].concat(o.material||[])){if(m.map){m.map.dispose();const b=m.map.image;if(b&&b.close)try{b.close();}catch{}}m.dispose();}});
+  V.modell=null;V.groesse=null;V.schnitt=null;if(V.renderer)V.renderer.clippingPlanes=[];
+}
+/** Farbbilder kleiner rechnen (längste Kante GROB_KANTE) – spart Grafikspeicher bei schweren Scans. */
+function groberMachen(texturen){
+  for(const t of texturen){const b=t.image,w=b&&b.width,h=b&&b.height;if(!w||!h||Math.max(w,h)<=GROB_KANTE)continue;
+    const f=GROB_KANTE/Math.max(w,h),c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*f));c.height=Math.max(1,Math.round(h*f));
+    c.getContext('2d').drawImage(b,0,0,c.width,c.height);if(b.close)try{b.close();}catch{}
+    t.image=c;t.needsUpdate=true;}
+}
+/** Neues Modell einsetzen: mittig auf den Boden stellen, Materialien ohne Lichtrechnung (die Fotofarben eines Scans haben das Licht schon). */
+function modellSetzen(objekt){
+  modellWeg();
+  const texturen=new Set();let dreiecke=0,punkte=0;
+  objekt.traverse(o=>{
+    if(o.isPoints||o.isLine)punkte++;
+    if(!o.isMesh)return;const g=o.geometry;dreiecke+=g.index?g.index.count/3:(g.attributes.position?g.attributes.position.count/3:0);
+    const farbe=!!g.attributes.color,neu=m=>{
+      if(m.map){texturen.add(m.map);const n=new T.MeshBasicMaterial({map:m.map,side:T.DoubleSide,vertexColors:farbe,alphaTest:m.alphaTest||0});m.dispose();return n;}
+      if(farbe){const n=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});m.dispose();return n;}
+      m.side=T.DoubleSide;return m;};
+    o.material=Array.isArray(o.material)?o.material.map(neu):neu(o.material);
+  });
+  if(!dreiecke)throw Error(punkte?'Die Datei enthält nur Punkte oder Linien, kein Modell mit Flächen. Bitte in Polycam das Modell als GLTF exportieren, nicht die Punktwolke.':'Die Datei enthält kein 3D-Modell.');
+  let pixel=0,maxKante=0;for(const t of texturen){const b=t.image;if(b&&b.width){pixel+=b.width*b.height;maxKante=Math.max(maxKante,b.width,b.height);}}
+  const grob=pixel>GROB_AB||maxKante>V.renderer.capabilities.maxTextureSize;if(grob)groberMachen(texturen);
+  V.modell=new T.Group();V.modell.add(objekt);V.modell.updateMatrixWorld(true);
+  const box=new T.Box3().setFromObject(V.modell);if(box.isEmpty())throw Error('Die Datei enthält kein 3D-Modell.');
+  const mitte=box.getCenter(new T.Vector3()),gr=box.getSize(new T.Vector3());
+  V.modell.position.set(-mitte.x,-box.min.y,-mitte.z);V.modell.updateMatrixWorld(true);
+  V.scene.add(V.modell);V.groesse=gr;
+  S.info={dreiecke:Math.round(dreiecke),grob,groesse:[gr.x,gr.y,gr.z]};
+  const r=Math.max(gr.x,gr.y,gr.z,.1);V.camera.near=r/2000;V.camera.far=r*40;V.camera.updateProjectionMatrix();V.controls.minDistance=r/400;V.controls.maxDistance=r*8;
+}
+function blick(pos,ziel){V.controls.target.copy(ziel);V.camera.position.copy(pos);V.camera.lookAt(ziel);V.controls.update();zeichne();}
+function schraeg(){if(!V.groesse)return;const g=V.groesse,r=Math.max(g.x,g.z,g.y*1.5),z=new T.Vector3(0,Math.min(g.y,3)*.3,0);blick(new T.Vector3(r*.62,r*.72+z.y,r*.78),z);}
+function vonOben(){
+  if(!V.groesse)return;const g=V.groesse,halb=Math.tan(V.camera.fov*Math.PI/360),d=Math.max(g.z/2/halb,g.x/2/halb/V.camera.aspect)*1.12+g.y;
+  // Ohne Schnitt sähe man von oben nur die Decke: einmal auf 60 % der Höhe (höchstens 1,5 m) schneiden
+  if(V.schnitt==null&&g.y>.5){schnittSetzen(Math.min(g.y*.6,1.5),true);melde('Die Decke ist jetzt abgeschnitten, damit du in die Räume siehst. Mit dem Schieber unten änderst du die Höhe.',7000);}
+  blick(new T.Vector3(0,d,d*1e-4),new T.Vector3(0,0,0));
+}
+/** Schnitt in Metern über dem tiefsten Punkt des Modells; null = ganzes Modell. */
+function schnittSetzen(h,merken){
+  if(!V.groesse)return;const g=V.groesse;
+  if(h!=null&&!(h<g.y-.005))h=null;if(h!=null)h=Math.max(.05,h);
+  V.schnitt=h;V.renderer.clippingPlanes=h==null?[]:[new T.Plane(new T.Vector3(0,-1,0),h)];
+  $('schnitt').value=h==null?100:Math.round(h/g.y*100);
+  $('schnittText').textContent=h==null?'ganzes Modell':'Schnitt bei '+komma(h,1)+' m über dem Boden';
+  if(merken&&!S.demo&&!S.lokal){const s=scanDaten(true);if(s){if(h==null)delete s.schnitt;else s.schnitt=r3(h);speichern();}}
+  zeichne();
+}
+$('schnitt').oninput=e=>{if(!V.groesse)return;const p=+e.target.value;schnittSetzen(p>=100?null:V.groesse.y*p/100,false);};
+$('schnitt').onchange=()=>schnittSetzen(V.schnitt,true);
+$('bOben').onclick=vonOben;$('bSchraeg').onclick=schraeg;
+
+/* ---------- Punkte im Modell ---------- */
+const zuWelt=p=>new T.Vector3(p[0],p[1],p[2]).applyMatrix4(V.modell.matrixWorld);
+/** Stelle im Modell unter dem Mauszeiger (Modell-Koordinaten) oder null. Abgeschnittenes zählt nicht. */
+function treffer(ev){
+  if(!V.modell)return null;const r=$('gl').getBoundingClientRect();
+  const ray=new T.Raycaster();ray.setFromCamera(new T.Vector2((ev.clientX-r.left)/r.width*2-1,-((ev.clientY-r.top)/r.height*2-1)),V.camera);
+  for(const t of ray.intersectObject(V.modell,true)){if(V.schnitt!=null&&t.point.y>V.schnitt+1e-6)continue;const p=V.modell.worldToLocal(t.point.clone());return [r3(p.x),r3(p.y),r3(p.z)];}
+  return null;
+}
+/** Bildschirmlage eines Modellpunkts (in CSS-Bildpunkten der 3D-Fläche) oder null, wenn er hinter der Kamera liegt. */
+function aufSchirm(p,w,h){const v=zuWelt(p).project(V.camera);if(v.z>1||v.z<-1)return null;return [(v.x+1)/2*w,(1-v.y)/2*h];}
+const SVG='http://www.w3.org/2000/svg';
+function sv(tag,a){const e=document.createElementNS(SVG,tag);for(const [k,v] of Object.entries(a))e.setAttribute(k,v);return e;}
+function lageZeichnen(){
+  const svg=$('lage');svg.textContent='';if(!V.modell)return;
+  const w=$('flaeche').clientWidth,h=$('flaeche').clientHeight;svg.setAttribute('viewBox',`0 0 ${w} ${h}`);
+  for(const m of messungen()){
+    const a=aufSchirm(m.a,w,h),b=aufSchirm(m.b,w,h);if(!a||!b)continue;
+    const g=sv('g',{'data-id':m.id}),dick=m.id===S.gewaehlt?4:2.5;
+    g.append(sv('line',{x1:a[0],y1:a[1],x2:b[0],y2:b[1],stroke:'#0b1522','stroke-width':dick+2.5,'stroke-linecap':'round'}),sv('line',{x1:a[0],y1:a[1],x2:b[0],y2:b[1],stroke:'#ffd34d','stroke-width':dick,'stroke-linecap':'round'}));
+    for(const p of [a,b])g.append(sv('circle',{cx:p[0],cy:p[1],r:5,fill:'#ffd34d',stroke:'#0b1522','stroke-width':1.5}));
+    const text=meter(abstand(m.a,m.b)),bw=text.length*8.2+16,mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;
+    g.append(sv('rect',{x:mx-bw/2,y:my-31,width:bw,height:24,rx:6,fill:'#fff',stroke:'#0b1522'}));
+    const t=sv('text',{x:mx,y:my-14,'text-anchor':'middle'});t.textContent=text;g.append(t);svg.append(g);
+  }
+  if(S.modus==='messen'&&S.erster){const a=aufSchirm(S.erster,w,h);if(a){
+    if(S.maus)svg.append(sv('line',{x1:a[0],y1:a[1],x2:S.maus[0],y2:S.maus[1],stroke:'#ffd34d','stroke-width':2,'stroke-dasharray':'6 5'}));
+    svg.append(sv('circle',{id:'ersterPunkt',cx:a[0],cy:a[1],r:6,fill:'#ffd34d',stroke:'#0b1522','stroke-width':2}));}}
+}
+
+/* ---------- Maus im Bild ---------- */
+(function(){
+  const c=$('gl');let unten=null;
+  c.addEventListener('pointerdown',e=>{unten=e.button===0?[e.clientX,e.clientY]:null;});
+  c.addEventListener('pointermove',e=>{if(S.modus==='messen'&&S.erster){const r=c.getBoundingClientRect();S.maus=[e.clientX-r.left,e.clientY-r.top];zeichne();}});
+  c.addEventListener('pointerup',e=>{if(!unten)return;const weit=Math.hypot(e.clientX-unten[0],e.clientY-unten[1]);unten=null;if(weit<5&&S.modus==='messen')messKlick(e);});
+  c.addEventListener('dblclick',e=>{if(S.modus!=='ansehen')return;const p=treffer(e);if(!p)return;const z=zuWelt(p),v=V.camera.position.clone().sub(V.controls.target);blick(z.clone().add(v),z);});
+  c.addEventListener('contextmenu',e=>e.preventDefault());
+  addEventListener('keydown',e=>{if(e.key==='Escape'&&S.modus==='messen'){if(S.erster){S.erster=null;S.maus=null;hinweisMessen();zeichne();}else modus('ansehen');}});
+})();
+
+/* ---------- Messen ---------- */
+function hinweis(text){const h=$('hinweis');if(!text){h.classList.remove('auf');return;}h.textContent=text;h.classList.add('auf');}
+function hinweisMessen(){hinweis(S.modus!=='messen'?null:S.erster?'Jetzt den zweiten Punkt anklicken. Esc bricht ab.':'Klick den ersten Punkt im Modell an. Drehen und Zoomen geht weiter wie gewohnt.');}
+function messKlick(e){
+  const p=treffer(e);if(!p){melde('Dort ist kein Modell. Klick direkt auf eine Fläche des Scans.',3500);return;}
+  if(!S.erster){S.erster=p;S.maus=null;hinweisMessen();zeichne();return;}
+  if(abstand(S.erster,p)<.005){melde('Die beiden Punkte liegen an derselben Stelle.',3500);return;}
+  const s=scanDaten(true),nr=++S.daten.zaehler.messung,m={id:'m'+nr,name:'Messung '+nr,a:S.erster,b:p};
+  s.messungen.push(m);S.erster=null;S.maus=null;S.gewaehlt=m.id;hinweisMessen();speichern();seiteFuellen();zeichne();
+  const feld=document.querySelector(`.mz[data-id="${m.id}"] input`);if(feld){feld.focus();feld.select();}
+}
+function messungLoeschen(id){const s=scanDaten(false);if(!s)return;s.messungen=s.messungen.filter(m=>m.id!==id);if(S.gewaehlt===id)S.gewaehlt=null;speichern();seiteFuellen();zeichne();}
+/** Messung hervorheben (Liste und Bild). Die Kamera bleibt, wo sie ist. */
+function messungZeigen(id){
+  if(!messungen().some(x=>x.id===id))return;S.gewaehlt=id;
+  for(const z of document.querySelectorAll('.mz'))z.classList.toggle('akt',z.dataset.id===id);zeichne();
+}
+function modus(m){
+  if(m==='messen'&&!V.modell)m='ansehen';
+  S.modus=m;S.erster=null;S.maus=null;
+  $('mAnsehen').classList.toggle('an',m==='ansehen');$('mMessen').classList.toggle('an',m==='messen');
+  $('mAnsehen').setAttribute('aria-pressed',m==='ansehen');$('mMessen').setAttribute('aria-pressed',m==='messen');
+  $('bild').classList.toggle('messen',m==='messen');hinweisMessen();zeichne();
+}
+$('mAnsehen').onclick=()=>modus('ansehen');$('mMessen').onclick=()=>modus('messen');
+
+/* ---------- Seitenspalte ---------- */
+function seiteFuellen(){
+  const s=$('seite');s.textContent='';
+  if(!S.dir&&!S.demo&&!S.lokal){s.append(el('p',{class:'leise',text:'Noch kein Projekt geöffnet.'}));return;}
+  if(S.dir){
+    s.append(el('h3',{text:'Scans im Projekt'}));
+    for(const sc of S.scans)s.append(el('button',{class:'scan'+(sc.pfad===S.aktiv?' akt':''),type:'button','data-pfad':sc.pfad,'aria-pressed':sc.pfad===S.aktiv?'true':'false',title:'Scans\\'+sc.pfad.replace(/\//g,'\\'),onclick:()=>scanZeigen(sc.pfad)},
+      el('i',{text:'3D','aria-hidden':'true'}),el('span',{class:'t'},el('b',{text:sc.name}),el('span',{text:(sc.ordner?sc.ordner.replace(/\//g,' › ')+' · ':'')+datum(sc.geaendert)+' · '+mb(sc.groesse)}))));
+    if(!S.scans.length)s.append(el('p',{class:'leise',text:'Im Ordner „Scans“ liegt noch kein Scan.'}));
+    s.append(el('div',{class:'reihe'},el('button',{class:'btn klein',type:'button',id:'bHinzu',onclick:()=>$('scanWahl').click(),text:'Scans hinzufügen …'}),el('button',{class:'btn klein',type:'button',id:'bNeu',onclick:()=>neuEinlesen(),text:'Neu einlesen'})));
+    if(S.fremd.length)s.append(el('div',{class:'gelb'},el('b',{text:`${S.fremd.length} Datei${S.fremd.length===1?'':'en'} im Ordner „Scans“ kann ScanKit nicht lesen: `}),S.fremd.slice(0,3).join(', ')+(S.fremd.length>3?' …':'')+'. ScanKit liest den GLTF-Export aus Polycam (.glb oder .gltf). Eine ZIP-Datei bitte erst entpacken.'));
+  }
+  for(const p of S.probleme)s.append(el('div',{class:'gelb',text:p}));
+  if(V.modell){
+    const liste=messungen();
+    s.append(el('h3',{text:'Messungen'}));
+    for(const m of liste)s.append(el('div',{class:'mz'+(m.id===S.gewaehlt?' akt':''),'data-id':m.id},
+      el('i',{'aria-hidden':'true'}),
+      el('input',{type:'text',value:m.name,maxlength:'60','aria-label':'Name der Messung',onfocus:()=>messungZeigen(m.id),onchange:e=>{m.name=e.target.value.trim()||'Messung';e.target.value=m.name;speichern();}}),
+      el('b',{text:meter(abstand(m.a,m.b))}),
+      el('button',{type:'button',title:'Diese Messung löschen','aria-label':'Messung „'+m.name+'“ löschen',onclick:()=>messungLoeschen(m.id),text:'Löschen'})));
+    if(!liste.length)s.append(el('p',{class:'leise',text:'Noch keine Messung in diesem Scan.'}));
+    s.append(el('div',{class:'reihe'},el('button',{class:'btn klein',type:'button',id:'bMessung',onclick:()=>modus('messen'),text:'+ Messung setzen'})));
+    s.append(el('label',{class:'haken'},el('input',{type:'checkbox',id:'imFoto',checked:S.daten.messungenImFoto,onchange:e=>{S.daten.messungenImFoto=e.target.checked;speichern();}}),'Messungen auf „Ansicht als Foto“ zeigen'));
+    s.append(el('div',{class:'gelb'},el('b',{text:'Maße sind Richtwerte. '}),'Ein Handy-Scan ist kein Aufmaß. Prüf beim ersten Scan eine bekannte Länge, zum Beispiel eine Türbreite.'));
+    if(S.info){const g=S.info.groesse;
+      s.append(el('h3',{text:'Modell'}),el('p',{class:'leise',id:'modellInfo',text:`${komma(g[0],1)} × ${komma(g[2],1)} m, Höhe ${komma(g[1],1)} m · ${S.info.dreiecke.toLocaleString('de-DE')} Dreiecke`}));
+      if(S.info.grob)s.append(el('div',{class:'gelb',id:'grobHinweis',text:'Dieser Scan ist schwer. Damit er flüssig läuft, zeigt ScanKit die Farben etwas gröber. Die Scan-Datei selbst bleibt unverändert.'}));}
+    s.append(el('p',{class:'leise',text:'Drehen: linke Maustaste ziehen. Verschieben: rechte Maustaste ziehen. Zoom: Mausrad. Doppelklick: diese Stelle in die Mitte nehmen.'}));
+  }
+  s.append(el('div',{id:'stand'}));standZeigen();
+}
+function kopfFuellen(name,info){$('pName').textContent=name||'–';$('pInfo').textContent=info||'';document.title=(name?name+' – ':'')+'ScanKit';}
+function bedienung(an){$('leiste').hidden=!an;$('mMessen').disabled=!an;if(!an)modus('ansehen');groesseAnpassen();}
+
+/* ---------- Scan zeigen ---------- */
+let ladeLauf=0;
+async function scanZeigen(pfad){
+  const sc=S.scans.find(x=>x.pfad===pfad);if(!sc)return;
+  const lauf=++ladeLauf;modus('ansehen');S.aktiv=pfad;S.gewaehlt=null;S.info=null;
+  try{
+    if(!viewerStart())throw Error(T?'Dieser Browser oder Rechner kann kein 3D anzeigen (WebGL fehlt).':'Ein Teil der App fehlt (three.js). Bitte ScanKit neu laden.');
+    modellWeg();bedienung(false);seiteFuellen();
+    const text=`„${sc.name}“ wird gelesen (${mb(sc.groesse)}) …`;arbeit(text,0);await naechstesBild();
+    const file=await sc.fh.getFile();
+    const objekt=await gltfLesen(file,async rel=>{let d=sc.dir;const teile=rel.split('/');for(const t of teile.slice(0,-1)){if(t==='..')return null;d=await ordnerFinden(d,t);if(!d)return null;}const fh=await dateiFinden(d,teile[teile.length-1]);return fh?fh.getFile():null;},text);
+    if(lauf!==ladeLauf)return;
+    arbeit('Modell wird gezeigt …',.9);await naechstesBild();
+    modellSetzen(objekt);
+    $('start').classList.add('weg');bedienung(true);schraeg();
+    const s=scanDaten(false);schnittSetzen(s&&s.schnitt!=null?s.schnitt:null,false);
+    arbeit(null);seiteFuellen();
+    kopfFuellen(S.name,`${S.scans.length} Scan${S.scans.length===1?'':'s'} · gezeigt: ${sc.name}`);
+  }catch(e){
+    if(lauf!==ladeLauf)return;arbeit(null);modellWeg();bedienung(false);S.aktiv=null;seiteFuellen();
+    startZeigen({eyebrow:'Scan',titel:sc.name,text:String(e&&e.message||e),knoepfe:S.dir?[{text:'Neu einlesen',primary:true,aktion:()=>neuEinlesen()},K.ordner]:[K.ordner,K.datei]});
+  }
+}
+
+/* ---------- Projekt öffnen ---------- */
+function allesLeeren(){
+  ladeLauf++;modellWeg();
+  Object.assign(S,{dir:null,name:'',nr:'',demo:false,lokal:false,daten:null,dateiStand:null,scans:[],fremd:[],aktiv:null,erster:null,maus:null,gewaehlt:null,probleme:[],info:null,gespeichertUm:null,speicherFehler:null});
+  bedienung(false);arbeit(null);zeichne();
+}
+async function projektOeffnen(dir,zeige){
+  allesLeeren();
+  if(!SO){startZeigen({titel:'Fehler',text:'Ein Teil der App fehlt (spektron-ordner.js). Bitte ScanKit neu laden.',knoepfe:[]});return false;}
+  if(!istProjekt(dir.name)&&!(await ordnerFinden(dir,'_Spektron'))){
+    startZeigen({eyebrow:'Ordner',titel:dir.name,text:'Das ist kein Projektordner. Wähl den Ordner eines Projekts – sein Name beginnt mit der Projektnummer, z. B. „26.0123 Musterstraße Musterstadt Dr. Ka“.',knoepfe:[{...K.ordner,primary:true},K.beispiel]});seiteFuellen();return false;}
+  if(!(await SO.istSpektronProjekt(dir))){
+    kopfFuellen(dir.name,'');seiteFuellen();
+    startZeigen({eyebrow:'Projekt',titel:dir.name,text:'Das ist ein Projekt aus der Zeit vor Spektron. ScanKit arbeitet nur in Spektron-Projekten (ab 26.0560) – oder in älteren Projekten, die in der Projektzentrale mit „In Spektron übernehmen“ übernommen wurden.\n\nEinen einzelnen Scan kannst du trotzdem mit „Scan-Datei öffnen …“ ansehen.',knoepfe:[K.ordner,K.datei,K.beispiel]});return false;}
+  S.dir=dir;S.name=dir.name;S.nr=projektNr(dir.name);kopfFuellen(dir.name,'Wird gelesen …');
+  try{
+    arbeit('Projekt wird gelesen …',0);
+    await datenLesen();
+    const hatOrdner=await scansLesen();
+    arbeit(null);projektInUrl(dir.name);
+    kopfFuellen(S.name,`${S.scans.length} Scan${S.scans.length===1?'':'s'} im Ordner „Scans“`);
+    if(!S.scans.length){seiteFuellen();leerZeigen(hatOrdner);return true;}
+    const ziel=S.scans.find(s=>s.pfad===zeige)||S.scans[0];
+    await scanZeigen(ziel.pfad);
+    return true;
+  }catch(e){
+    arbeit(null);seiteFuellen();
+    startZeigen({eyebrow:'Projekt',titel:dir.name,text:'Das Projekt lässt sich nicht öffnen: '+(e&&e.message||e),knoepfe:[K.ordner,K.beispiel]});return false;
+  }
+}
+function leerZeigen(hatOrdner){
+  startZeigen({eyebrow:'Projekt',titel:S.name,
+    text:(hatOrdner?'Im Ordner „Scans“ liegt noch kein Scan, den ScanKit lesen kann.':'In diesem Projekt gibt es noch keinen Ordner „Scans“.')+
+      '\n\nSo geht es: In Polycam den Scan als „GLTF“ exportieren (das 3D-Modell mit Farbe) und mit „Scans hinzufügen …“ übernehmen – oder die Datei selbst in den Ordner „Scans“ legen und auf „Neu einlesen“ klicken.'+
+      (S.fremd.length?`\n\nIm Ordner lieg${S.fremd.length===1?'t eine Datei':'en '+S.fremd.length+' Dateien'} in einem anderen Format (${S.fremd.slice(0,3).join(', ')}${S.fremd.length>3?' …':''}). Eine ZIP-Datei bitte erst entpacken.`:''),
+    knoepfe:[{text:'Scans hinzufügen …',primary:true,aktion:()=>$('scanWahl').click()},{text:'Neu einlesen',aktion:()=>neuEinlesen()},K.ordner]});
+}
+async function neuEinlesen(){if(S.dir){const d=S.dir,a=S.aktiv;await projektOeffnen(d,a);}}
+async function gleicherInhalt(a,b){if(a.size!==b.size)return false;const n=Math.min(a.size,65536);const [x,y]=await Promise.all([a.slice(0,n).arrayBuffer(),b.slice(0,n).arrayBuffer()]);const u=new Uint8Array(x),v=new Uint8Array(y);for(let i=0;i<n;i++)if(u[i]!==v[i])return false;return true;}
+/** Gewählte Dateien nach „Scans“ kopieren (nie überschreiben), dann neu einlesen. */
+async function scansHinzufuegen(files){
+  if(!S.dir){melde('Bitte zuerst einen Projektordner öffnen.');return;}
+  if(!(await schreibrecht(S.dir,true))){melde('Ohne Schreibzugriff kann ScanKit keine Scans in den Projektordner kopieren.',8000);return;}
+  let ziel=await ordnerFinden(S.dir,SCAN_ORDNER);if(!ziel)ziel=await S.dir.getDirectoryHandle(SCAN_ORDNER,{create:true});
+  let n=0,gleich=0,i=0,zuletzt=null;const belegt=[];
+  for(const f of files){
+    i++;arbeit(`Datei ${i} von ${files.length} wird in „Scans“ kopiert (${mb(f.size)}) …`,(i-1)/files.length);await naechstesBild();
+    const da=await dateiFinden(ziel,f.name);
+    if(da){if(await gleicherInhalt(await da.getFile(),f))gleich++;else belegt.push(`„${f.name}“ gibt es im Ordner „Scans“ schon mit anderem Inhalt. Die Datei wurde nicht übernommen – bitte vorher umbenennen.`);continue;}
+    const w=await (await ziel.getFileHandle(f.name,{create:true})).createWritable();
+    try{await w.write(f);await w.close();}catch(e){try{await w.abort();}catch{}arbeit(null);melde('Kopieren fehlgeschlagen: '+(e.message||e),9000);return;}
+    n++;if(LESBAR.test(f.name))zuletzt=f.name;
+  }
+  arbeit(null);
+  const d=S.dir;await projektOeffnen(d,zuletzt||S.aktiv);
+  if(belegt.length){S.probleme.push(...belegt);seiteFuellen();}
+  melde(`${n} Datei${n===1?'':'en'} übernommen`+(gleich?`, ${gleich} war${gleich===1?'':'en'} schon da`:'')+'.');
+}
+$('scanWahl').onchange=e=>{const l=[...e.target.files];e.target.value='';if(l.length)scansHinzufuegen(l);};
+
+/* ---------- Einzelne Datei ohne Projekt ---------- */
+async function dateiOeffnen(files){
+  const haupt=files.find(f=>LESBAR.test(f.name));if(!haupt){melde('Bitte eine .glb- oder .gltf-Datei wählen (GLTF-Export aus Polycam).',7000);return;}
+  allesLeeren();S.lokal=true;S.name=haupt.name;S.daten=leereDaten();
+  const pfad=haupt.name;S.scans=[{pfad,name:haupt.name.replace(/\.[^.]+$/,''),ordner:'',fh:{getFile:async()=>haupt},dir:null,groesse:haupt.size,geaendert:haupt.lastModified}];
+  const lauf=++ladeLauf;S.aktiv=pfad;kopfFuellen(haupt.name,'Einzelne Datei, ohne Projekt');
+  try{
+    if(!viewerStart())throw Error(T?'Dieser Browser oder Rechner kann kein 3D anzeigen (WebGL fehlt).':'Ein Teil der App fehlt (three.js). Bitte ScanKit neu laden.');
+    const text=`„${haupt.name}“ wird gelesen (${mb(haupt.size)}) …`;arbeit(text,0);await naechstesBild();
+    const objekt=await gltfLesen(haupt,async rel=>files.find(f=>gleichName(f.name,rel.split('/').pop()))||null,text);
+    if(lauf!==ladeLauf)return;
+    modellSetzen(objekt);$('start').classList.add('weg');bedienung(true);schraeg();schnittSetzen(null,false);arbeit(null);seiteFuellen();
+  }catch(e){
+    if(lauf!==ladeLauf)return;arbeit(null);allesLeeren();seiteFuellen();
+    startZeigen({eyebrow:'Scan-Datei',titel:haupt.name,text:String(e&&e.message||e)+(/\.gltf$/i.test(haupt.name)?'\n\nBei einer .gltf-Datei bitte alle Dateien des Exports zusammen auswählen (.gltf, .bin und die Bilder).':''),knoepfe:[K.datei,K.ordner]});
+  }
+}
+$('dateiWahl').onchange=e=>{const l=[...e.target.files];e.target.value='';if(l.length)dateiOeffnen(l);};
+$('dateiKnopf').onclick=()=>$('dateiWahl').click();
+
+/* ---------- Ansicht als Foto ---------- */
+function bildAlsBlob(canvas){return new Promise((ok,nein)=>canvas.toBlob(b=>b?ok(b):nein(Error('Das Foto ließ sich nicht erzeugen.')),'image/jpeg',.92));}
+/** Rechnet den aktuellen Blick als Foto (heller Hintergrund, auf Wunsch mit Messungen). */
+async function ansichtRechnen(){
+  const f=$('flaeche'),w=f.clientWidth,h=f.clientHeight,alt=V.renderer.getPixelRatio(),hg=V.scene.background;
+  const max=Math.min(V.renderer.capabilities.maxTextureSize,4096),pr=Math.min(FOTO_BREITE/w,max/w,max/h);
+  const c=document.createElement('canvas');
+  try{
+    V.renderer.setPixelRatio(pr);V.renderer.setSize(w,h,false);V.scene.background=new T.Color('#ffffff');
+    V.renderer.render(V.scene,V.camera);
+    const q=V.renderer.domElement;c.width=q.width;c.height=q.height;c.getContext('2d').drawImage(q,0,0);
+  }finally{V.scene.background=hg;V.renderer.setPixelRatio(alt);V.renderer.setSize(w,h,false);V.renderer.render(V.scene,V.camera);}
+  if(S.daten.messungenImFoto){
+    const x=c.getContext('2d'),k=c.width/w;x.lineCap='round';
+    for(const m of messungen()){
+      const a=aufSchirm(m.a,c.width,c.height),b=aufSchirm(m.b,c.width,c.height);if(!a||!b)continue;
+      for(const [farbe,dick] of [['#0b1522',5*k],['#ffd34d',2.5*k]]){x.strokeStyle=farbe;x.lineWidth=dick;x.beginPath();x.moveTo(a[0],a[1]);x.lineTo(b[0],b[1]);x.stroke();}
+      for(const p of [a,b]){x.beginPath();x.arc(p[0],p[1],5*k,0,Math.PI*2);x.fillStyle='#ffd34d';x.fill();x.lineWidth=1.5*k;x.strokeStyle='#0b1522';x.stroke();}
+      const text=meter(abstand(m.a,m.b));x.font=`700 ${14*k}px "Segoe UI",system-ui,sans-serif`;
+      const bw=x.measureText(text).width+16*k,bh=24*k,mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;
+      x.fillStyle='#fff';x.strokeStyle='#0b1522';x.lineWidth=1*k;x.beginPath();x.roundRect(mx-bw/2,my-31*k,bw,bh,6*k);x.fill();x.stroke();
+      x.fillStyle='#21303e';x.textAlign='center';x.textBaseline='middle';x.fillText(text,mx,my-31*k+bh/2+k);
+    }
+  }
+  return bildAlsBlob(c);
+}
+const dateiName=t=>String(t).replace(/[\\/:*?"<>|]+/g,' ').replace(/\s+/g,' ').trim()||'Scan';
+async function ansichtAlsFoto(){
+  if(!V.modell)return;const sc=aktiverScan(),basis=dateiName(S.demo?'Beispiel':sc?sc.name:'Scan');
+  let blob;try{blob=await ansichtRechnen();}catch(e){melde(String(e.message||e),8000);return;}
+  if(S.demo||S.lokal){
+    const a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=basis+' - Ansicht 1.jpg';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);
+    melde((S.demo?'Beispiel: ':'')+'Die Ansicht wurde heruntergeladen. In einem Projekt landet sie in „Fotos\\'+ANSICHT_ORDNER+'“.',8000);return;}
+  try{
+    if(!(await schreibrecht(S.dir,true)))throw Error('kein Schreibzugriff auf den Projektordner');
+    let fotos=await ordnerFinden(S.dir,'Fotos');if(!fotos)fotos=await S.dir.getDirectoryHandle('Fotos',{create:true});
+    let ziel=await ordnerFinden(fotos,ANSICHT_ORDNER);if(!ziel)ziel=await fotos.getDirectoryHandle(ANSICHT_ORDNER,{create:true});
+    let n=1,name;for(;;n++){name=`${basis} - Ansicht ${n}.jpg`;if(!(await dateiFinden(ziel,name)))break;}   // nie überschreiben
+    await schreibe(ziel,name,blob);
+    melde(`Gespeichert als „${name}“ in „Fotos\\${ANSICHT_ORDNER}“. Die Beschreibung trägst du in FotoKit ein.`,8000);
+  }catch(e){melde('Das Foto ließ sich nicht speichern: '+(e&&e.message||e),9000);}
+}
+$('bFoto').onclick=()=>ansichtAlsFoto();
+
+/* ---------- Ordner wählen / aus der Projektzentrale ---------- */
+function suiteDb(){return new Promise((ok,nein)=>{const r=indexedDB.open('mosaik-suite',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>nein(r.error);});}
+async function archiv(){try{const db=await suiteDb();try{return await new Promise((ok,nein)=>{const r=db.transaction('kv').objectStore('kv').get('archiv');r.onsuccess=()=>ok(r.result||null);r.onerror=()=>nein(r.error);});}finally{db.close();}}catch{return null;}}
+async function ordnerOeffnen(){
+  if(!window.showDirectoryPicker){melde('Dieser Browser kann keine Ordner öffnen. Bitte Edge oder Chrome am PC benutzen – oder „Scan-Datei öffnen …“.',9000);return;}
+  let dir;const root=await archiv();
+  try{dir=await window.showDirectoryPicker({mode:'readwrite',id:'scankit',...(root?{startIn:root}:{})});}catch(e){if(e&&e.name==='AbortError')return;try{dir=await window.showDirectoryPicker({mode:'readwrite',id:'scankit'});}catch{return;}}
+  await projektOeffnen(dir);
+}
+function projektAusUrl(){try{const h=new URLSearchParams(location.hash.slice(1)).get('projekt');return h??new URLSearchParams(location.search).get('projekt');}catch{return null;}}
+function projektInUrl(name){
+  try{const u=new URL(location.href),teile=u.hash.slice(1).split('&').filter(t=>t&&!new URLSearchParams(t).has('projekt'));teile.push('projekt='+encodeURIComponent(name));u.searchParams.delete('projekt');u.hash=teile.join('&');
+    if(u.href!==location.href)history.replaceState(history.state,'',u);}catch{}
+}
+let zentraleLauf=0;
+async function ausZentrale(name){
+  const lauf=++zentraleLauf;allesLeeren();kopfFuellen(name,'');seiteFuellen();
+  startZeigen({eyebrow:'Aus der Projektzentrale',titel:`Projekt ${name}`,text:'Wird geöffnet …',knoepfe:[]});
+  const root=await archiv();if(lauf!==zentraleLauf)return;
+  if(!root){startZeigen({eyebrow:'Aus der Projektzentrale',titel:`Projekt ${name}`,text:'Der Archivordner ist in diesem Browser noch nicht bekannt. Öffne ihn einmal in der Projektzentrale – oder wähl hier den Projektordner selbst.',knoepfe:[{...K.ordner,primary:true},K.beispiel]});return;}
+  const go=async()=>{
+    let dir;try{dir=await root.getDirectoryHandle(name);}
+    catch(e){if(lauf!==zentraleLauf)return;startZeigen({eyebrow:'Aus der Projektzentrale',titel:`Projekt ${name}`,text:e&&e.name==='NotFoundError'?`Im Archivordner „${root.name}“ gibt es keinen Ordner „${name}“ (mehr). Wurde er umbenannt?`:`Der Archivordner lässt sich nicht lesen: ${e&&e.message||e}`,knoepfe:[{...K.ordner,primary:true},K.beispiel]});return;}
+    if(lauf===zentraleLauf)await projektOeffnen(dir);
+  };
+  if(await schreibrecht(root,false)){if(lauf===zentraleLauf)await go();return;}
+  if(lauf!==zentraleLauf)return;
+  startZeigen({eyebrow:'Aus der Projektzentrale',titel:`Projekt ${name}`,text:'Der Browser möchte einmal bestätigt haben, dass ScanKit im Archivordner lesen und speichern darf. ScanKit schreibt nur in „Scans“ (wenn du Scans hinzufügst), in „Fotos\\'+ANSICHT_ORDNER+'“ und in „_Spektron\\ScanKit“.',
+    knoepfe:[{text:`Projekt ${name} öffnen`,primary:true,id:'sErlauben',aktion:async()=>{if(await schreibrecht(root,true))await go();else melde('Ohne Zugriff auf den Archivordner kann ScanKit das Projekt nicht öffnen. Du kannst es erneut versuchen oder den Projektordner selbst wählen.',9000);}},K.beispiel]});
+}
+addEventListener('hashchange',()=>{const n=projektAusUrl();if(n&&!(S.dir&&n===S.name))ausZentrale(n);});
+
+/* ---------- Startfeld ---------- */
+const K={ordner:{text:'Projektordner öffnen',aktion:()=>ordnerOeffnen()},datei:{text:'Scan-Datei öffnen …',aktion:()=>$('dateiWahl').click()},beispiel:{text:'Beispiel ansehen',aktion:()=>beispielZeigen()}};
+function startZeigen({eyebrow='',titel,text,knoepfe}){
+  $('sEyebrow').hidden=!eyebrow;$('sEyebrow').textContent=eyebrow;$('sTitel').textContent=titel;$('sText').textContent=text;
+  const box=$('sKnoepfe');box.textContent='';
+  for(const k of knoepfe){const b=document.createElement('button');b.className='btn'+(k.primary?' primary':'');b.textContent=k.text;if(k.id)b.id=k.id;b.type='button';b.onclick=k.aktion;box.append(b);}
+  $('start').classList.remove('weg');
+}
+$('ordner').onclick=()=>ordnerOeffnen();
+
+/* ---------- Beispiel (gezeichnete Wohnung, nichts wird gespeichert) ---------- */
+function beispielModell(){
+  const pos=[],col=[],farbe=new T.Color();
+  const viereck=(a,b,c,d,hex,hell=1)=>{farbe.set(hex).multiplyScalar(hell);for(const p of [a,b,c,a,c,d]){pos.push(p[0],p[1],p[2]);col.push(farbe.r,farbe.g,farbe.b);}};
+  const H=2.5,raeume=[[-4,-3,.5,.5,'#b08a62','#e4dfd4'],[.5,-3,4,.5,'#8d8a84','#4a433c'],[-4,.5,4,1.7,'#9a8468','#ddd7cb'],[-4,1.7,-.5,4,'#b59870','#e4dfd4'],[-.5,1.7,4,4,'#8fa3a8','#e4dfd4']];
+  for(const r of raeume){viereck([r[0],0,r[1]],[r[2],0,r[1]],[r[2],0,r[3]],[r[0],0,r[3]],r[4]);viereck([r[0],H,r[1]],[r[2],H,r[1]],[r[2],H,r[3]],[r[0],H,r[3]],r[5]);}
+  viereck([1.2,.01,-2.3],[3.6,.01,-2.3],[3.9,.01,-1.2],[1,.01,-1.3],'#4f4a45');
+  const W='#d9d3c7',R='#5c534a',waende=[[-4,-3,.5,-3,W],[.5,-3,4,-3,R],[4,-3,4,.5,R],[4,.5,4,1.7,W],[4,1.7,4,4,W],[4,4,-.5,4,W],[-.5,4,-4,4,W],[-4,4,-4,1.7,W],[-4,1.7,-4,.5,W],[-4,.5,-4,-3,W],
+    [.5,-3,.5,-.8,'#8a8177'],[.5,.1,.5,.5,W],[-4,.5,-2.5,.5,W],[-1.5,.5,.5,.5,W],[.5,.5,1.5,.5,'#a39a8e'],[2.5,.5,4,.5,'#a39a8e'],[-4,1.7,-3,1.7,W],[-2,1.7,-.5,1.7,W],[-.5,1.7,1,1.7,W],[2,1.7,4,1.7,W],[-.5,1.7,-.5,4,W]];
+  for(const w of waende)viereck([w[0],0,w[1]],[w[2],0,w[3]],[w[2],H,w[3]],[w[0],H,w[1]],w[4],w[0]===w[2]?.84:1);
+  for(const b of [[-3.7,-2.7,-1.7,-1.9,.8,'#6f7f8f'],[-2.6,-1,-1.4,-.3,.45,'#7a5c3e'],[.8,-2.9,3.8,-2.3,.9,'#3b3531'],[-3.8,2.2,-2,3.8,.5,'#c9c3b8'],[2.2,3.1,3.9,3.9,.6,'#e8ecee']]){
+    const [x1,z1,x2,z2,h,c]=b;viereck([x1,h,z1],[x2,h,z1],[x2,h,z2],[x1,h,z2],c);
+    viereck([x1,0,z1],[x2,0,z1],[x2,h,z1],[x1,h,z1],c,.8);viereck([x2,0,z1],[x2,0,z2],[x2,h,z2],[x2,h,z1],c,.9);viereck([x2,0,z2],[x1,0,z2],[x1,h,z2],[x2,h,z2],c,.8);viereck([x1,0,z2],[x1,0,z1],[x1,h,z1],[x1,h,z2],c,.9);}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(col,3));
+  return new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}));
+}
+function beispielZeigen(){
+  allesLeeren();
+  if(!viewerStart()){startZeigen({eyebrow:'3D-Anzeige',titel:'Kein 3D möglich',text:T?'Dieser Browser oder Rechner kann kein 3D anzeigen (WebGL fehlt).':'Ein Teil der App fehlt (three.js). Bitte ScanKit neu laden.',knoepfe:[]});return;}
+  S.demo=true;S.name='Beispiel-Scan';S.aktiv='Beispiel';S.daten=leereDaten();
+  S.daten.zaehler.messung=1;S.daten.scans.Beispiel={messungen:[{id:'m1',name:'Küche, Breite (Beispiel)',a:[.5,.02,-1.6],b:[4,.02,-1.6]}]};
+  try{modellSetzen(beispielModell());}catch(e){startZeigen({titel:'Fehler',text:String(e.message||e),knoepfe:[K.ordner]});return;}
+  $('start').classList.add('weg');bedienung(true);schnittSetzen(1.4,false);schraeg();
+  kopfFuellen('Beispiel-Scan','Gezeichnete Wohnung – kein echter Scan');seiteFuellen();
+}
+
+/* ---------- Start ---------- */
+(function(){
+  seiteFuellen();
+  if(!T||!WEBGL){startZeigen({eyebrow:'3D-Anzeige',titel:'Kein 3D möglich',text:T?'Dieser Browser oder Rechner kann kein 3D anzeigen (WebGL fehlt). Bitte Edge oder Chrome an einem Laptop oder PC benutzen.':'Ein Teil der App fehlt (three.js). Bitte ScanKit neu laden.',knoepfe:[]});return;}
+  const n=projektAusUrl();
+  if(n)ausZentrale(n);
+  else startZeigen({eyebrow:'ScanKit',titel:'3D-Scan ansehen',text:$('sText').textContent,knoepfe:[{...K.ordner,primary:true},K.datei,K.beispiel]});
+})();
+</script>
+</body>
+</html>

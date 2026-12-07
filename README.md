@@ -1,0 +1,82 @@
+# ScanKit (Spektron)
+
+**Der 3D-Scan des Schadenorts.** ScanKit zeigt die 3D-Scans eines Projekts im Browser: drehen, hineinzoomen, Abstände messen und
+einen Blick als Foto für den Bericht speichern. Gedacht für den Polycam-Export „GLTF“ (`.glb` oder `.gltf`), geht aber mit jedem
+glTF-2.0-Modell. Läuft im Browser (Edge/Chrome am PC oder Laptop), eine einzige Datei, ohne Server, ohne Internet, ohne Polycam-Konto.
+Büro-Werkzeug wie RundgangKit und GlasKit: SPEKTRON-LOOK, keine Leiste.
+
+![Vorschau](docs/vorschau.png)
+
+Adresse: `https://kaspersebastian83-dot.github.io/scankit/` (GitHub Pages muss für dieses Repo eingeschaltet sein).
+Aus der Projektzentrale: `#projekt=<Ordnername>` – der Archivordner kommt wie bei den anderen Apps aus dem Browser-Speicher
+`mosaik-suite` (Schlüssel `archiv`, nur gelesen).
+
+Entwurf und Entscheidungen: Claude-Doc „ScanKit – Entwurf für die erste Fassung“ (07.12.2026, S1–S9). Basti am 07.12.2026:
+„Okay, build it in the first version, please.“ – gebaut nach den Empfehlungen S1–S6.
+
+## 0.1.0 (07.12.2026) – erste Fassung
+
+- **Scans finden:** alle `.glb` und `.gltf` im Ordner `Scans` des Projekts, auch in Unterordnern (bis 3 Ebenen, z. B. je Ortstermin;
+  Ordner mit `_` oder `.` vorn zählen nicht). Liste mit Name, Datum und Größe. Andere Formate im Ordner (ZIP, OBJ, USDZ, Punktwolken …)
+  nennt eine gelbe Zeile. „Scans hinzufügen …“ kopiert Dateien nach `Scans` und überschreibt nie.
+- **Laden** mit Fortschrittsbalken. `.gltf` liest die Dateien daneben (`.bin`, Bilder) mit. Gepackte Modelle (Draco, Meshopt) werden
+  entpackt; der Draco-Entpacker steckt in der Datei. Sehr schwere Scans (Farbbilder zusammen über 96 Megapixel oder größer, als die
+  Grafikkarte kann) zeigt ScanKit mit gröberen Farben (längste Kante 2048) und sagt das. Die Scan-Datei wird nie verändert.
+- **Ansehen:** Drehen (linke Maustaste), Verschieben (rechte Maustaste), Zoom (Mausrad, zum Mauszeiger hin), Doppelklick nimmt eine
+  Stelle in die Mitte. „Von oben“ zeigt den Scan wie einen Grundriss und schneidet beim ersten Mal die Decke ab (60 % der Höhe,
+  höchstens 1,5 m). „Decke abschneiden“ ist ein Schieber: alles oberhalb der Höhe wird ausgeblendet. Die Höhe wird je Scan gemerkt.
+  Das Modell wird mittig auf den Boden gestellt; die Farben erscheinen ohne Lichtrechnung (ein Scan hat das Licht schon im Foto).
+- **Messen:** Modus „Messen“, zwei Punkte im Modell anklicken → Abstand als Richtwert („ca. 3,42 m“, auf den Zentimeter). Messungen
+  bekommen einen Namen, stehen im Bild und in der Liste, lassen sich umbenennen und löschen. Abgeschnittenes zählt beim Klicken nicht.
+  Kennungen (`m1`, `m2` …) werden nie neu vergeben.
+- **Ansicht als Foto:** speichert den aktuellen Blick als JPG (2400 Bildpunkte breit, weißer Grund) nach `Fotos\Scan Ansichten` –
+  FotoKit liest diesen Unterordner mit, die Beschreibung trägt man dort ein. Name „<Scan> - Ansicht 1.jpg“, zählt hoch, überschreibt
+  nie. Haken „Messungen auf ‚Ansicht als Foto‘ zeigen“ (Vorgabe an, S5).
+- **Scan-Datei öffnen …** zeigt eine einzelne Datei ohne Projekt (bei `.gltf` alle Dateien des Exports zusammen wählen). Dabei wird
+  nichts gespeichert, das Foto wird heruntergeladen. **Beispiel ansehen** zeigt eine gezeichnete Wohnung.
+- Nur Spektron-Projekte (ab 26.0560 oder mit `_Spektron`), wie RundgangKit.
+
+![Messung](docs/messung.png)
+
+### Ablage
+
+| Was | Wo |
+|---|---|
+| Scans (von dir, werden nie verändert) | `<Projekt>\Scans\` |
+| Messungen, Schnitthöhe, Einstellungen | `<Projekt>\_Spektron\ScanKit\_ScanKit.json` (Fassung davor: `_ScanKit.vorher.json`) |
+| Ansichten als Foto | `<Projekt>\Fotos\Scan Ansichten\` |
+
+`_ScanKit.json`: `{format:'spektron-scankit', version:1, app, projekt, geaendert, zaehler:{messung}, messungenImFoto,
+scans:{[Pfad unter Scans]:{messungen:[{id,name,a:[x,y,z],b:[x,y,z]}], schnitt?}}}`. Punkte stehen in den Koordinaten der Scan-Datei
+(Meter), nicht in der verschobenen Anzeige. Hat jemand anderes inzwischen gespeichert, überschreibt ScanKit nicht und bittet ums Neuladen.
+
+### NICHT geprüft
+
+- **Kein echter Polycam-Scan.** Geprüft ist nur mit einem erfundenen Raum aus 12 Dreiecken (`tests/testscan.cjs`). Ladezeit,
+  Speicherbedarf und Bildqualität bei 50–200 MB, die Dateiform des Polycam-Exports und ob die Maße stimmen: alles offen.
+- **Gepackte Modelle (Draco, Meshopt):** eingebaut, aber ohne Testdatei nicht geprüft.
+- **Gröbere Farben bei schweren Scans:** eingebaut, nicht mit einem schweren Scan geprüft.
+- Nicht am Terminal über Remote Desktop, nicht an einem echten Laptop, nicht mit Touch geprüft – nur in Chromium mit
+  Software-Grafik im Test.
+- **Suite-Anschluss fehlt noch:** kein Knopf in der Projektzentrale, kein Kapitel im Handbuch (der Link „Handbuch“ führt zur
+  Startseite), kein Eintrag in der Rückmeldung-App. Das sind Änderungen in anderen Repos.
+
+### Später (aus dem Entwurf)
+
+Marken im Modell · Grundriss-Bild aus dem Scan für PlanKit · Proben aus PlanKit im Modell · Standorte aus RundgangKit ·
+Weitergabe als Datei · Vorher/Nachher zweier Scans.
+
+## Bauen und Prüfen
+
+`index.html` wird aus `src/app.html` gebaut – bitte nie von Hand ändern:
+
+    node tools/bauen.mjs            # baut index.html (rund 1 MB: three.js, Draco-Entpacker, spektron-ordner.js, Logo eingebettet)
+    node tools/bauen.mjs --pruefen  # Fehler, wenn index.html nicht zu src/app.html passt
+    NODE_PATH=<node_modules mit playwright> node tests/scankit-check.cjs   # Prüfung im Browser, Bildschirmfotos in tests/out/
+
+`spektron-ordner.js` ist die byte-gleiche Kopie aus der Projektzentrale (die Prüfung vergleicht sie jede Nacht).
+
+three.js liegt gebündelt in `vendor/three-0.187.0/` (MIT, © three.js authors; Draco-Entpacker Apache-2.0, © Google). Neu bündeln nur
+beim Wechsel der three.js-Fassung: in einem Ordner `npm install three@<Fassung> esbuild`, dann
+`node tools/three-bauen.mjs <dieser Ordner>` und den Pfad in `tools/bauen.mjs` anpassen. Was gebündelt wird, steht in
+`vendor/three-eintrag.mjs`.
