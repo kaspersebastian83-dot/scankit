@@ -150,7 +150,7 @@ main{flex:1;display:flex;min-height:0}
 </script>
 <script>
 'use strict';
-const VERSION='0.1.0';
+const VERSION='0.1.1';
 const FORMAT='spektron-scankit',FORMAT_VERSION=1;
 const APP_ORDNER='ScanKit',DATEI='_ScanKit.json',VORHER='_ScanKit.vorher.json';
 const SCAN_ORDNER='Scans',ANSICHT_ORDNER='Scan Ansichten';
@@ -363,7 +363,11 @@ function modellSetzen(objekt){
     if(o.isPoints||o.isLine)punkte++;
     if(!o.isMesh)return;const g=o.geometry;dreiecke+=g.index?g.index.count/3:(g.attributes.position?g.attributes.position.count/3:0);
     const farbe=!!g.attributes.color,neu=m=>{
-      if(m.map){texturen.add(m.map);const n=new T.MeshBasicMaterial({map:m.map,side:T.DoubleSide,vertexColors:farbe,alphaTest:m.alphaTest||0});m.dispose();return n;}
+      // Nur echte Fotofarben (großes Farbbild) ohne Licht zeigen. Kleine Farbbilder (Polycam-Grundriss: 4 × 1 Bildpunkte je Wand) sind
+      // nur Farbverläufe – dort bleibt das Licht an, sonst sehen alle Wände gleich hell aus.
+      const foto=m.map&&m.map.image&&Math.max(m.map.image.width||0,m.map.image.height||0)>=256;
+      if(m.map)texturen.add(m.map);
+      if(foto){const n=new T.MeshBasicMaterial({map:m.map,color:m.color,side:T.DoubleSide,vertexColors:farbe,alphaTest:m.alphaTest||0});m.dispose();return n;}
       if(farbe){const n=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});m.dispose();return n;}
       m.side=T.DoubleSide;return m;};
     o.material=Array.isArray(o.material)?o.material.map(neu):neu(o.material);

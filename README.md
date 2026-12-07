@@ -14,6 +14,17 @@ Aus der Projektzentrale: `#projekt=<Ordnername>` – der Archivordner kommt wie 
 Entwurf und Entscheidungen: Claude-Doc „ScanKit – Entwurf für die erste Fassung“ (07.12.2026, S1–S9). Basti am 07.12.2026:
 „Okay, build it in the first version, please.“ – gebaut nach den Empfehlungen S1–S6.
 
+## 0.1.1 (07.12.2026) – erster echter Polycam-Scan
+
+Geprüft mit einem echten Export aus einem Projekt (Polycam-Grundriss-Modus, unter 1 MB; die Datei liegt nicht im Repository):
+lädt in unter einer Sekunde. Von oben, Decke abschneiden, Messen und „Ansicht als Foto“ laufen. Maße plausibel: Türen 0,7–0,8 m
+breit und rund 2 m hoch, eine Messung quer durch einen Raum stimmt mit der Raumgröße in der Datei überein.
+
+- **Licht nur bei Fotofarben aus:** Polycam färbt im Grundriss-Modus jede Wand mit einem winzigen Farbbild (4 × 1 Bildpunkte).
+  0.1.0 zeigte alles mit Farbbild ohne Licht, dadurch sahen alle Wände gleich hell aus. Jetzt gilt das nur für echte Fotofarben
+  (Farbbild ab 256 Bildpunkten Kante); kleine Farbbilder bekommen Licht und Schatten wie die übrigen Teile.
+- Noch nicht geprüft: ein Scan im Modus mit Fotofarben (Polycam „Space“), der deutlich größer wird.
+
 ## 0.1.0 (07.12.2026) – erste Fassung
 
 - **Scans finden:** alle `.glb` und `.gltf` im Ordner `Scans` des Projekts, auch in Unterordnern (bis 3 Ebenen, z. B. je Ortstermin;
@@ -52,8 +63,9 @@ scans:{[Pfad unter Scans]:{messungen:[{id,name,a:[x,y,z],b:[x,y,z]}], schnitt?}}
 
 ### NICHT geprüft
 
-- **Kein echter Polycam-Scan.** Geprüft ist nur mit einem erfundenen Raum aus 12 Dreiecken (`tests/testscan.cjs`). Ladezeit,
-  Speicherbedarf und Bildqualität bei 50–200 MB, die Dateiform des Polycam-Exports und ob die Maße stimmen: alles offen.
+- **Nur ein echter Scan, und der ist klein** (Grundriss-Modus, 615 KB, siehe 0.1.1). Ladezeit, Speicherbedarf und Bildqualität
+  bei Scans mit Fotofarben (50–200 MB) sind offen. Die Prüfung im Repository nutzt weiter den erfundenen Raum (`tests/testscan.cjs`),
+  der echte Scan kommt nicht ins Repository.
 - **Gepackte Modelle (Draco, Meshopt):** eingebaut, aber ohne Testdatei nicht geprüft.
 - **Gröbere Farben bei schweren Scans:** eingebaut, nicht mit einem schweren Scan geprüft.
 - Nicht am Terminal über Remote Desktop, nicht an einem echten Laptop, nicht mit Touch geprüft – nur in Chromium mit

@@ -75,8 +75,8 @@ const schritt=t=>console.log('✓ '+t);
   assert.match(await page.locator('#modellInfo').textContent(),/^3,5 × 4,0 m, Höhe 2,5 m · 12 Dreiecke$/);
   assert.equal(await page.locator('#schnittText').textContent(),'ganzes Modell');
   assert.equal(await lies('_Spektron/ScanKit/_ScanKit.json'),null,'Nur Ansehen darf nichts schreiben');
-  // das Farbbild des Bodens kam an (Material mit Bild), die Wände haben Farben je Eckpunkt
-  assert.deepEqual(await page.evaluate(()=>{const a=[];V.modell.traverse(o=>{if(o.isMesh)a.push([!!o.material.map,!!o.material.vertexColors,o.material.type]);});return a;}),[[true,false,'MeshBasicMaterial'],[false,true,'MeshBasicMaterial']]);
+  // das Farbbild des Bodens kam an (8 × 8 Bildpunkte = kein Foto → Licht bleibt an, wie bei Polycam-Grundrissen), die Wände haben Farben je Eckpunkt
+  assert.deepEqual(await page.evaluate(()=>{const a=[];V.modell.traverse(o=>{if(o.isMesh)a.push([!!o.material.map,!!o.material.vertexColors,o.material.type]);});return a;}),[[true,false,'MeshStandardMaterial'],[false,true,'MeshBasicMaterial']]);
   await shot('02-projekt');
   schritt('Projekt aus der Projektzentrale: Scans gefunden, .glb geladen, Maße 3,5 × 4,0 × 2,5 m');
 
