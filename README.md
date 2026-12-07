@@ -14,6 +14,32 @@ Aus der Projektzentrale: `#projekt=<Ordnername>` – der Archivordner kommt wie 
 Entwurf und Entscheidungen: Claude-Doc „ScanKit – Entwurf für die erste Fassung“ (07.12.2026, S1–S9). Basti am 07.12.2026:
 „Okay, build it in the first version, please.“ – gebaut nach den Empfehlungen S1–S6.
 
+## 0.3.0 (07.12.2026) – besserer Rundgang im Raum
+
+Basti hat die Polycam-Bezahlansicht „Walkthrough“ gezeigt und mehr Sicht und Übersicht im Rundgang gewünscht. Vorschläge R1–R9,
+Basti: „ja bitte“ (alles wie empfohlen, R8 Meter-Raster nicht).
+
+- **Helles, gleichmäßiges Licht:** viel Umgebungslicht und zwei schräge Lichter – keine schwarzen Wände mehr, Wände je nach Richtung
+  leicht verschieden hell. Im Raum ist der Hintergrund hell statt dunkelblau.
+- **Wandfarben:** Polycam färbt Wände und Decken mit den Farben aus der Aufnahme, dunkle Ecken werden dabei fast schwarz. Neu sind
+  Wände und Decken hell und neutral; der Haken „Wandfarben aus dem Scan“ holt die Aufnahme-Farben zurück (wichtig z. B. bei Ruß).
+- **Weitwinkel im Raum:** 75° statt 50° Sichtfeld, in der Übersicht wie bisher.
+- **Standpunkt:** knapp hinter einer Tür mit Blick in den Raum. Ist der Raum von dort aus zu flach (Tür mitten an der langen Seite)
+  oder gibt es keine Tür, steht die Kamera in der Ecke mit der längsten freien Sicht zur gegenüberliegenden Ecke. Nie dort, wo
+  etwas über dem Kopf ist (Schrank).
+- **Grundriss oben links** (im Raum und im Rundflug): Böden und Wände von oben, der aktuelle Raum blau, Standort mit Blickrichtung
+  als Kegel. Klick auf einen Raum geht dorthin.
+- **Gehen im Raum:** Kreis unter dem Mauszeiger zeigt, wohin ein Klick geht. Klick auf den Boden → dorthin; auf Wand oder Möbel →
+  bis kurz davor. Mausrad und Pfeiltasten (oder W/S) gehen vor und zurück, links/rechts (A/D) drehen; nie durch eine Wand.
+- **Leiste unten wie bei Polycam:** „← Übersicht“, Raumname mit „n von N“, Schieber über alle Räume, ◀ ▶, „▶ Rundflug“ / „❚❚ Pause“.
+  Pause bleibt im Raum, Weiter fliegt vom aktuellen Raum aus weiter. Im Raum schwenkt der Rundflug langsam nach links und rechts (14 s).
+- **Möbel ausblenden:** Haken „Möbel und Geräte zeigen“ (Polycam-Gruppe „Objects“).
+- **Namensschilder ohne Überlappung:** große Räume zuerst; ein Schild, das ein anderes verdecken würde, rückt mit Strich nach oben
+  oder unten oder entfällt (der Raum steht weiter in der Liste).
+- Das Beispiel ist jetzt wie ein Polycam-Grundriss-Export aufgebaut (Wände, Böden, Decken, Türen, Möbel), damit alles ohne eigenen
+  Scan ausprobiert werden kann.
+- Nicht möglich: Polycams „Frame 914 of 1287“ ist der Aufnahmeweg des Handys – der steckt nicht im GLTF-Export.
+
 ## 0.2.0 (07.12.2026) – Decke-Knopf, Räume und Rundflug
 
 Basti: „like a button to cut off the ceiling of the plan, and also to be able to get a kind of fly-through tour through each room“.

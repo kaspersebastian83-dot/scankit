@@ -48,30 +48,62 @@ const schritt=t=>console.log('✓ '+t);
   await shot('01-beispiel');
   schritt('Beispiel: Modell, Messung „ca. 3,50 m“, Schnitt bei 1,4 m');
 
-  // ---- Räume, Decke-Knopf, Hineinfliegen, Rundflug (Beispiel hat 5 Räume als Floor_<Name>) ----
+  // ---- Räume, Decke-Knopf, Hineingehen, Rundgang (Beispiel ist wie ein Polycam-Grundriss-Export aufgebaut) ----
   await anzahl('.raum',5);await anzahl('#lage g.raumname',5);
   assert.deepEqual(await page.locator('.raum span').allTextContents(),['Wohnzimmer','Küche (Brandraum)','Flur','Schlafzimmer','Bad']);
   assert.equal(await page.locator('#bDecke').getAttribute('aria-pressed'),'true');
   await page.click('#bDecke');assert.equal(await page.evaluate(()=>V.schnitt),null);assert.equal(await page.locator('#bDecke').getAttribute('aria-pressed'),'false');
   await page.click('#bDecke');assert.ok(Math.abs(await page.evaluate(()=>V.schnitt)-1.4)<.01,'Decke ab nimmt die letzte Schnitthöhe');
-  await page.locator('#lage g.raumname[data-raum]').nth(2).click();
+  assert.equal(await page.locator('#fuehrung').isVisible(),false);assert.equal(await page.locator('#karte').isVisible(),false);
+  // Wände hell und neutral, mit Haken die Farben aus dem Scan
+  assert.equal(await page.evaluate(()=>V.teile.waende[1].material.color.getHexString()),'e3e1dd');
+  await page.check('#scanFarben');assert.equal(await page.evaluate(()=>V.teile.waende[1].material.color.getHexString()),'5c534a');
+  await page.uncheck('#scanFarben');
+  // Möbel aus und an
+  await page.uncheck('#moebelZeigen');assert.equal(await page.evaluate(()=>V.teile.moebel.every(o=>!o.visible)),true);await page.check('#moebelZeigen');
+  // in den Flur: Standpunkt an einer Tür, Weitwinkel, Decke wieder da, Grundriss und Leiste unten
+  await page.locator('#lage g.raumname[data-raum="r3"]').click();
   await page.waitForFunction(()=>S.raumAktiv==='r3'&&!V.anim,null,{timeout:8000});
   assert.equal(await page.evaluate(()=>V.schnitt),null,'im Raum ist die Decke wieder da');
+  assert.equal(await page.evaluate(()=>V.camera.fov),75);
   assert.match(await page.locator('#pInfo').textContent(),/Im Raum: Flur/);await anzahl('#lage g.raumname',0);
+  assert.ok(await page.locator('#fuehrung').isVisible()&&await page.locator('#karte').isVisible());
+  assert.match(await page.locator('#fName').textContent(),/Flur · 2 von 5/);
+  assert.equal(await page.locator('#karteSvg .kr.akt').getAttribute('data-raum'),'r3');
   const dlr=page.waitForEvent('download');await page.click('#bFoto');assert.equal((await dlr).suggestedFilename(),'Beispiel - Flur - Ansicht 1.jpg');
   await shot('02a-im-raum');
-  await page.click('#bUebersicht');await page.waitForFunction(()=>!S.raumAktiv&&!V.anim,null,{timeout:8000});
-  assert.ok(Math.abs(await page.evaluate(()=>V.schnitt)-1.4)<.01,'Schnitt nach dem Verlassen wieder da');
-  await page.click('#bTour');await page.waitForFunction(()=>S.tour&&S.raumAktiv,null,{timeout:8000});
-  assert.equal(await page.locator('#tour').isVisible(),true);assert.match(await page.locator('#tourText').textContent(),/\(1 von 5\)/);
-  assert.ok(await page.locator('#tourZurueck').isDisabled());
-  await page.click('#tourWeiter');await page.waitForFunction(()=>S.tour&&S.tour.i===1&&S.raumAktiv===S.tour.liste[1],null,{timeout:8000});
-  assert.match(await page.locator('#tourText').textContent(),/\(2 von 5\)/);
+  // gehen: Mausrad vor, Pfeiltaste drehen, Klick auf den Boden; nie durch die Wand
+  const pos=()=>page.evaluate(()=>V.camera.position.toArray());
+  let p0=await pos();const fl=await page.locator('#flaeche').boundingBox();
+  await page.mouse.move(fl.x+fl.width/2,fl.y+fl.height/2);await page.mouse.wheel(0,-100);await page.waitForTimeout(200);
+  let p1=await pos();assert.ok(Math.hypot(p1[0]-p0[0],p1[2]-p0[2])>.1,'Mausrad geht vor');assert.ok(Math.abs(p1[1]-p0[1])<.01,'Augenhöhe bleibt');
+  for(let k=0;k<40;k++){await page.evaluate(()=>{S.radZeit=0;});await page.mouse.wheel(0,-100);}
+  await page.waitForTimeout(200);assert.ok(await page.evaluate(()=>!!raumUnter(V.camera.position)),'durch eine Wand gegangen');
+  const d0=await page.evaluate(()=>blickWaagerecht().toArray());await page.keyboard.press('ArrowLeft');const d1=await page.evaluate(()=>blickWaagerecht().toArray());
+  assert.ok(Math.abs(d0[0]*d1[0]+d0[2]*d1[2]-Math.cos(.26))<.01,'Pfeiltaste dreht');
+  await page.evaluate(()=>{const s=standpunkt(S.raeume.find(r=>r.id==='r3'));blick(s.auge.clone(),vorAuge(s.auge,s.richtung));});
+  const ziel=await lage([-1,0,1.1]);await page.mouse.move(ziel[0],ziel[1]);await anzahl('#lage .ring',1);
+  await page.mouse.click(ziel[0],ziel[1]);await page.waitForFunction(()=>!V.anim,null,{timeout:8000});
+  p1=await pos();const zw=await page.evaluate(()=>zuWelt([-1,0,1.1]).toArray());assert.ok(Math.hypot(p1[0]-zw[0],p1[2]-zw[2])<.05,'Klick auf den Boden geht dorthin');
+  // Leiste: weiter, Schieber, zurück zur Übersicht stellt den Schnitt wieder her
+  await page.click('#fWeiter');await page.waitForFunction(()=>S.raumAktiv===S.reihe[2]&&!V.anim,null,{timeout:8000});
+  assert.match(await page.locator('#fName').textContent(),/3 von 5/);
+  await page.locator('#fSchieber').evaluate(e=>{e.value=4;e.dispatchEvent(new Event('input'));e.dispatchEvent(new Event('change'));});
+  await page.waitForFunction(()=>S.raumAktiv===S.reihe[4]&&!V.anim,null,{timeout:8000});assert.ok(await page.locator('#fWeiter').isDisabled());
+  await page.click('#fUebersicht');await page.waitForFunction(()=>!S.raumAktiv&&!V.anim,null,{timeout:8000});
+  assert.ok(Math.abs(await page.evaluate(()=>V.schnitt)-1.4)<.01,'Schnitt nach dem Verlassen wieder da');assert.equal(await page.evaluate(()=>V.camera.fov),50);
+  assert.equal(await page.locator('#fuehrung').isVisible(),false);
+  // Rundflug: startet beim ersten Raum, Pause hält am Platz, Weiter geht vom aktuellen Raum aus weiter
+  await page.click('#bTour');await page.waitForFunction(()=>S.tour&&S.raumAktiv===S.reihe[0],null,{timeout:8000});
+  assert.match(await page.locator('#fPlay').textContent(),/Pause/);assert.ok(await page.locator('#fZurueck').isDisabled());
+  await page.click('#fWeiter');await page.waitForFunction(()=>S.tour&&S.tour.i===1&&S.raumAktiv===S.reihe[1],null,{timeout:8000});
   await shot('02b-rundflug');
-  await page.click('#tourStopp');assert.equal(await page.evaluate(()=>S.tour),null);assert.equal(await page.locator('#tour').isVisible(),false);
-  assert.ok(await page.evaluate(()=>!!S.raumAktiv),'nach Anhalten bleibt die Kamera im Raum');
-  await page.click('#bUebersicht');await page.waitForFunction(()=>!S.raumAktiv&&!V.anim,null,{timeout:8000});
-  schritt('Räume: 5 Namen, „Decke ab“ an/aus, Hineinfliegen (Decke da), Foto mit Raumname, Rundflug weiter/anhalten, zurück');
+  await page.click('#fPlay');assert.equal(await page.evaluate(()=>S.tour),null);assert.match(await page.locator('#fPlay').textContent(),/Rundflug/);
+  assert.equal(await page.evaluate(()=>S.raumAktiv),await page.evaluate(()=>S.reihe[1]),'nach Pause bleibt die Kamera im Raum');
+  await page.click('#fPlay');assert.equal(await page.evaluate(()=>S.tour.i),1);
+  await page.keyboard.press('Escape');assert.equal(await page.evaluate(()=>S.tour),null);
+  await page.click('#fUebersicht');await page.waitForFunction(()=>!S.raumAktiv&&!V.anim,null,{timeout:8000});
+  schritt('Räume: Decke ab, Wandfarben, Möbel, Hineingehen (Tür, 75°), Gehen (Rad, Pfeile, Klick), Grundriss, Leiste, Rundflug mit Pause');
 
   // ---- Archiv anlegen (nur ASCII-Dateinamen: die Test-Chromes können im OPFS keine Umlaute) ----
   const t=testScan('Raum'),t2=testScan('Zwei'),b64=b=>b.toString('base64');
