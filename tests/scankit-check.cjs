@@ -22,6 +22,7 @@ const schritt=t=>console.log('✓ '+t);
       navigator.storage.getDirectory().then(r=>r.getDirectoryHandle('Mosaik Archivordner')).then(h=>{q.result=h;q.onsuccess&&q.onsuccess();},()=>{q.result=undefined;q.onsuccess&&q.onsuccess();});return q;};});
   const neueSeite=async()=>{const p=await ctx.newPage();p.on('pageerror',e=>fehler.push(e.message));p.on('console',m=>{if(m.type()==='error')fehler.push('console: '+m.text());});return p;};
   let page=await neueSeite();
+  const anzahl=async(sel,n,p=page)=>{await p.waitForFunction(([sel,n])=>document.querySelectorAll(sel).length===n,[sel,n],{timeout:10000}).catch(()=>{});assert.equal(await p.locator(sel).count(),n,sel);};
   const shot=async(n,p=page)=>{await p.waitForTimeout(400);await p.screenshot({path:path.join(out,n+'.png')});};
   const bereit=async(p=page)=>{await p.waitForFunction(()=>!!V.modell&&!document.getElementById('arbeit').classList.contains('auf'),null,{timeout:30000});await p.waitForTimeout(300);};
   /** Bildschirmlage (Seiten-Koordinaten) eines Modellpunkts. */
@@ -40,7 +41,7 @@ const schritt=t=>console.log('✓ '+t);
 
   // ---- Beispiel ----
   await page.click('#sKnoepfe >> text=Beispiel ansehen');await bereit();
-  assert.equal(await page.locator('#lage g').count(),1);
+  await anzahl('#lage g',1);
   assert.equal(await page.locator('#lage g text').textContent(),'ca. 3,50 m');
   assert.match(await page.locator('#schnittText').textContent(),/Schnitt bei 1,4 m/);
   assert.match(await page.locator('#stand').textContent(),/Beispiel/);
@@ -95,9 +96,9 @@ const schritt=t=>console.log('✓ '+t);
   const a=await lage([.5,0,1]),b=await lage([3,0,1]);
   await page.mouse.click(a[0],a[1]);
   assert.match(await page.locator('#hinweis').textContent(),/zweiten Punkt/);
-  assert.equal(await page.locator('#ersterPunkt').count(),1);
+  await anzahl('#ersterPunkt',1);
   await page.mouse.move(b[0],b[1]);await page.mouse.click(b[0],b[1]);
-  assert.equal(await page.locator('#lage g').count(),1);
+  await anzahl('#lage g',1);
   assert.equal(await page.locator('#lage g text').textContent(),'ca. 2,50 m');
   assert.equal(await page.locator('.mz b').textContent(),'ca. 2,50 m');
   // gleich umbenennen (das Feld hat den Fokus)
@@ -134,7 +135,7 @@ const schritt=t=>console.log('✓ '+t);
   // ---- zweiter Scan: .gltf mit .bin und Bild daneben, eigene Messungen ----
   await page.click('.scan[data-pfad="Termin 2/Zwei.gltf"]');await page.waitForFunction(()=>S.aktiv==='Termin 2/Zwei.gltf'&&!!V.modell&&!document.getElementById('arbeit').classList.contains('auf'));
   assert.match(await page.locator('#modellInfo').textContent(),/3,5 × 4,0 m/);
-  assert.equal(await page.locator('#lage g').count(),0);assert.equal(await page.locator('.mz').count(),0);
+  await anzahl('#lage g',0);assert.equal(await page.locator('.mz').count(),0);
   assert.equal(await page.locator('#schnittText').textContent(),'ganzes Modell');
   assert.ok(await page.evaluate(()=>{let da=false;V.modell.traverse(o=>{if(o.isMesh&&o.material.map&&o.material.map.image&&o.material.map.image.width===8)da=true;});return da;}),'Bild neben der .gltf geladen');
   schritt('.gltf mit .bin und Bild im Unterordner geladen, Messungen je Scan getrennt');
@@ -143,6 +144,7 @@ const schritt=t=>console.log('✓ '+t);
   await page.evaluate(()=>speichernJetzt());
   await page.close();page=await neueSeite();await page.goto(url+'#projekt='+encodeURIComponent(PROJ));await bereit();
   assert.equal(await page.locator('.mz input').inputValue(),'Wand A bis Wand C');
+  await anzahl('#lage g',1);
   assert.equal(await page.locator('#lage g text').textContent(),'ca. 2,50 m');
   assert.match(await page.locator('#schnittText').textContent(),/Schnitt bei 1,5 m/);
   // Schieber ganz nach rechts → ganzes Modell, wird gespeichert
@@ -152,8 +154,8 @@ const schritt=t=>console.log('✓ '+t);
   datei=JSON.parse((await lies('_Spektron/ScanKit/_ScanKit.json')).text);assert.equal('schnitt' in datei.scans['Raum.glb'],false);
   assert.ok(await lies('_Spektron/ScanKit/_ScanKit.vorher.json'),'Fassung davor fehlt');
   // mit Decke trifft ein Klick von oben die Decke (y = 2,5), nicht den Boden
-  await page.click('#mMessen');const o1=await lage([1,2.5,1]),o2=await lage([1,2.5,3]);await page.mouse.click(o1[0],o1[1]);await page.mouse.click(o2[0],o2[1]);
-  assert.equal(await page.locator('.mz').count(),2);
+  await page.click('#mMessen');const o1=await lage([1,2.5,1]),o2=await lage([1,2.5,3]);await page.mouse.click(o1[0],o1[1]);await anzahl('#ersterPunkt',1);await page.mouse.click(o2[0],o2[1]);
+  await anzahl('.mz',2);
   assert.ok(Math.abs(await page.evaluate(()=>messungen()[1].a[1])-2.5)<.01,'Treffer auf der Decke');
   assert.equal(await page.evaluate(()=>messungen()[1].id),'m2');
   // löschen
