@@ -5683,14 +5683,15 @@ async function fotoZeigen(i){
   const F=S.fotos;if(!F||S.fotoNr==null)return;i=Math.max(0,Math.min(F.frames.length-1,i));S.fotoNr=i;const fr=F.frames[i],lauf=++fotoLauf;
   const r=S.raeume.find(x=>x.id===fr.raum);$('fotoName').textContent='';$('fotoName').append(el('b',{text:`Foto ${i+1} von ${F.frames.length}`}),r?' · '+r.name:'');
   $('fSchieberFoto').value=i;$('fotoZurueck').disabled=i===0;$('fotoWeiter').disabled=i>=F.frames.length-1;fuehrungZeigen();
+  // Kamera sofort genau an die Stelle der Aufnahme (wartet nicht auf das Foto), Sichtfeld so, dass das Modell rund um das Foto passend weitergeht
+  const f=$('flaeche'),W=f.clientWidth,H=f.clientHeight,quer=Math.abs(Math.sin(fr.kipp))>.7,pw=quer?fr.h:fr.w,ph=quer?fr.w:fr.h,sk0=Math.min(W/pw,H/ph);
+  const off=V.modell.position,p=new T.Vector3(...fr.pos).add(off),v=new T.Vector3(...fr.vor).normalize();
+  V.camera.fov=2*Math.atan(H/2/(sk0*fr.fy))*180/Math.PI;V.camera.updateProjectionMatrix();blick(p,p.clone().addScaledVector(v,.06));
   let bmp;try{bmp=await fotoBitmap(F,i);}catch(e){melde('Das Foto ließ sich nicht lesen: '+(e.message||e),6000);return;}
   if(lauf!==fotoLauf||S.fotoNr!==i)return;
-  const f=$('flaeche'),W=f.clientWidth,H=f.clientHeight,dpr=Math.min(2,devicePixelRatio||1),k=$('fotoBild');k.width=Math.round(W*dpr);k.height=Math.round(H*dpr);
-  const quer=Math.abs(Math.sin(fr.kipp))>.7,pw=quer?bmp.height:bmp.width,ph=quer?bmp.width:bmp.height,sk=Math.min(W/pw,H/ph),brenn=fr.fy*bmp.height/fr.h;
+  const dpr=Math.min(2,devicePixelRatio||1),k=$('fotoBild');k.width=Math.round(W*dpr);k.height=Math.round(H*dpr);
+  const sk=Math.min(W/(quer?bmp.height:bmp.width),H/(quer?bmp.width:bmp.height));
   const x=k.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,H);x.translate(W/2,H/2);x.rotate(fr.kipp);x.drawImage(bmp,-bmp.width*sk/2,-bmp.height*sk/2,bmp.width*sk,bmp.height*sk);
-  // Kamera genau an die Stelle der Aufnahme, Sichtfeld so, dass das Modell rund um das Foto passend weitergeht
-  const off=V.modell.position,p=new T.Vector3(...fr.pos).add(off),v=new T.Vector3(...fr.vor).normalize();
-  V.camera.fov=2*Math.atan(H/2/(sk*brenn))*180/Math.PI;V.camera.updateProjectionMatrix();blick(p,p.clone().addScaledVector(v,.06));
 }
 function fotoEnde(ohneKamera){
   if(S.fotoNr==null)return;S.fotoNr=null;fotoSpielen(false);$('fotoLeiste').hidden=true;$('fotoBild').hidden=true;const v=S.fotoVorher;S.fotoVorher=null;
