@@ -57,6 +57,19 @@ main{flex:1;display:flex;min-height:0}
 #leiste .btn.primary{background:var(--accent);border-color:var(--accent);margin-left:auto}
 #leiste input[type=range]{flex:1 1 140px;max-width:260px;accent-color:#6aa5e6}
 #schnittText{min-width:210px;color:#cfe3fb}
+#leiste .btn[aria-pressed=true]{background:#e6eef8;color:#14202f;border-color:#e6eef8;font-weight:600}
+#lage g.raumname{pointer-events:auto;cursor:pointer}
+#lage g.raumname text{font:600 13px var(--sans);fill:#fff}
+#bild.messen #lage g.raumname{pointer-events:none}
+#tour{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:5;background:rgba(20,30,45,.94);color:#fff;border-radius:10px;padding:6px 8px 6px 14px;display:flex;align-items:center;gap:8px;font-size:14px;max-width:94%;flex-wrap:wrap;justify-content:center}
+#tour b{font-weight:600}
+#tour button{background:#1d2d41;border:1px solid #6c8fb8;color:#fff;border-radius:7px;padding:6px 11px;font-size:14px}
+#tour button:hover{background:#27405e}
+.raum{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:#fff;border:1px solid transparent;border-radius:8px;padding:6px 7px;color:var(--text);font-size:14px}
+.raum:hover{background:#f4f9fe}
+.raum.akt{border-color:var(--accent);background:#eef5fd}
+.raum span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.raum small{font-size:12px;color:var(--muted);white-space:nowrap}
 #seite{width:330px;flex:none;background:var(--panel);border-left:1px solid var(--line2);overflow:auto;padding:12px 14px 24px}
 #seite h3{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:16px 0 6px;font-weight:600}
 #seite h3:first-child{margin-top:0}
@@ -115,6 +128,7 @@ main{flex:1;display:flex;min-height:0}
       <canvas id="gl" aria-label="3D-Ansicht des Scans. Ziehen dreht, Mausrad zoomt."></canvas>
       <svg id="lage" aria-hidden="true"></svg>
       <div id="hinweis" role="status"></div>
+      <div id="tour" role="status" hidden><span id="tourText"></span><button type="button" id="tourZurueck" aria-label="Voriger Raum">◀</button><button type="button" id="tourWeiter">Nächster Raum ▶</button><button type="button" id="tourStopp">Anhalten</button></div>
       <div id="arbeit" role="status"><div id="arbeitText">Bitte warten …</div><div class="balken"><i id="arbeitBalken"></i></div></div>
       <div id="start"><div class="karte">
         <div class="eyebrow" id="sEyebrow"></div>
@@ -126,7 +140,8 @@ main{flex:1;display:flex;min-height:0}
     <div id="leiste" hidden>
       <button class="btn" id="bOben" type="button" title="Blick senkrecht von oben, wie ein Grundriss">Von oben</button>
       <button class="btn" id="bSchraeg" type="button" title="Das ganze Modell schräg von oben">Schräg</button>
-      <label for="schnitt">Decke abschneiden</label>
+      <button class="btn" id="bDecke" type="button" aria-pressed="false" title="Decke mit einem Klick ab- oder wieder anschalten">Decke ab</button>
+      <label for="schnitt">Schnitthöhe</label>
       <input type="range" id="schnitt" min="0" max="100" step="1" value="100">
       <span id="schnittText">ganzes Modell</span>
       <button class="btn primary" id="bFoto" type="button" title="Speichert genau diesen Blick als normales Foto in „Fotos\Scan Ansichten“ – für die Bilddoku im Bericht">Ansicht als Foto</button>
@@ -4856,7 +4871,7 @@ root.SpektronOrdner = api;
 </script>
 <script>
 'use strict';
-const VERSION='0.1.1';
+const VERSION='0.2.0';
 const FORMAT='spektron-scankit',FORMAT_VERSION=1;
 const APP_ORDNER='ScanKit',DATEI='_ScanKit.json',VORHER='_ScanKit.vorher.json';
 const SCAN_ORDNER='Scans',ANSICHT_ORDNER='Scan Ansichten';
@@ -4883,6 +4898,12 @@ const S={
   gewaehlt:null,       // id der hervorgehobenen Messung
   probleme:[],
   info:null,           // {dreiecke,grob,groesse:[x,y,z]}
+  raeume:[],           // aus Polycam: [{id,name,mitte:[x,z],boden,decke,breite,tiefe}] in Modell-Koordinaten (Meter)
+  raumAktiv:null,      // id des Raums, in dem die Kamera steht (Augenhöhe)
+  schnittVorRaum:undefined, // Schnitthöhe vor dem Hineinfliegen (wird beim Verlassen wiederhergestellt)
+  letzterSchnitt:null, // für den Knopf „Decke ab“
+  namenZeigen:true,
+  tour:null,           // {liste:[ids],i}
   speichernTimer:null,gespeichertUm:null,speicherFehler:null
 };
 /* ---------- 3D ---------- */
@@ -5050,9 +5071,10 @@ function groesseAnpassen(){
 }
 function zeichne(){if(!V.renderer||V.wartet||V.verloren)return;V.wartet=true;requestAnimationFrame(()=>{V.wartet=false;if(V.verloren)return;V.renderer.render(V.scene,V.camera);lageZeichnen();});}
 function modellWeg(){
-  if(!V.modell)return;V.scene.remove(V.modell);
+  flugStopp();if(!V.modell)return;V.scene.remove(V.modell);
   V.modell.traverse(o=>{if(!o.isMesh)return;o.geometry&&o.geometry.dispose();for(const m of [].concat(o.material||[])){if(m.map){m.map.dispose();const b=m.map.image;if(b&&b.close)try{b.close();}catch{}}m.dispose();}});
   V.modell=null;V.groesse=null;V.schnitt=null;if(V.renderer)V.renderer.clippingPlanes=[];
+  S.tour=null;S.raumAktiv=null;S.schnittVorRaum=undefined;$('tour').hidden=true;
 }
 /** Farbbilder kleiner rechnen (längste Kante GROB_KANTE) – spart Grafikspeicher bei schweren Scans. */
 function groberMachen(texturen){
@@ -5087,12 +5109,13 @@ function modellSetzen(objekt){
   V.modell.position.set(-mitte.x,-box.min.y,-mitte.z);V.modell.updateMatrixWorld(true);
   V.scene.add(V.modell);V.groesse=gr;
   S.info={dreiecke:Math.round(dreiecke),grob,groesse:[gr.x,gr.y,gr.z]};
-  const r=Math.max(gr.x,gr.y,gr.z,.1);V.camera.near=r/2000;V.camera.far=r*40;V.camera.updateProjectionMatrix();V.controls.minDistance=r/400;V.controls.maxDistance=r*8;
+  S.raeume=raeumeFinden();S.raumAktiv=null;S.schnittVorRaum=undefined;
+  const r=Math.max(gr.x,gr.y,gr.z,.1);V.camera.near=Math.min(.02,r/2000);V.camera.far=r*40;V.camera.updateProjectionMatrix();V.controls.minDistance=.01;V.controls.maxDistance=r*8;
 }
 function blick(pos,ziel){V.controls.target.copy(ziel);V.camera.position.copy(pos);V.camera.lookAt(ziel);V.controls.update();zeichne();}
-function schraeg(){if(!V.groesse)return;const g=V.groesse,r=Math.max(g.x,g.z,g.y*1.5),z=new T.Vector3(0,Math.min(g.y,3)*.3,0);blick(new T.Vector3(r*.62,r*.72+z.y,r*.78),z);}
+function schraeg(){if(!V.groesse)return;tourEnde(false);raumVerlassen();const g=V.groesse,r=Math.max(g.x,g.z,g.y*1.5),z=new T.Vector3(0,Math.min(g.y,3)*.3,0);blick(new T.Vector3(r*.62,r*.72+z.y,r*.78),z);}
 function vonOben(){
-  if(!V.groesse)return;const g=V.groesse,halb=Math.tan(V.camera.fov*Math.PI/360),d=Math.max(g.z/2/halb,g.x/2/halb/V.camera.aspect)*1.12+g.y;
+  if(!V.groesse)return;tourEnde(false);raumVerlassen();const g=V.groesse,halb=Math.tan(V.camera.fov*Math.PI/360),d=Math.max(g.z/2/halb,g.x/2/halb/V.camera.aspect)*1.12+g.y;
   // Ohne Schnitt sähe man von oben nur die Decke: einmal auf 60 % der Höhe (höchstens 1,5 m) schneiden
   if(V.schnitt==null&&g.y>.5){schnittSetzen(Math.min(g.y*.6,1.5),true);melde('Die Decke ist jetzt abgeschnitten, damit du in die Räume siehst. Mit dem Schieber unten änderst du die Höhe.',7000);}
   blick(new T.Vector3(0,d,d*1e-4),new T.Vector3(0,0,0));
@@ -5104,12 +5127,134 @@ function schnittSetzen(h,merken){
   V.schnitt=h;V.renderer.clippingPlanes=h==null?[]:[new T.Plane(new T.Vector3(0,-1,0),h)];
   $('schnitt').value=h==null?100:Math.round(h/g.y*100);
   $('schnittText').textContent=h==null?'ganzes Modell':'Schnitt bei '+komma(h,1)+' m über dem Boden';
+  $('bDecke').setAttribute('aria-pressed',h!=null);$('bDecke').textContent=h==null?'Decke ab':'Decke zeigen';if(h!=null)S.letzterSchnitt=h;
   if(merken&&!S.demo&&!S.lokal){const s=scanDaten(true);if(s){if(h==null)delete s.schnitt;else s.schnitt=r3(h);speichern();}}
   zeichne();
 }
 $('schnitt').oninput=e=>{if(!V.groesse)return;const p=+e.target.value;schnittSetzen(p>=100?null:V.groesse.y*p/100,false);};
 $('schnitt').onchange=()=>schnittSetzen(V.schnitt,true);
 $('bOben').onclick=vonOben;$('bSchraeg').onclick=schraeg;
+/** „Decke ab“: mit einem Klick auf die zuletzt benutzte Höhe schneiden (sonst 60 % der Höhe, höchstens 1,5 m) – und wieder zurück. */
+$('bDecke').onclick=()=>{
+  if(!V.groesse)return;
+  if(S.raumAktiv||S.tour){schraeg();if(V.schnitt!=null)return;}
+  if(V.schnitt!=null){schnittSetzen(null,true);return;}
+  schnittSetzen(S.letzterSchnitt??Math.min(V.groesse.y*.6,1.5),true);
+};
+
+/* ---------- Räume (Polycam) ---------- */
+// Polycam schreibt im Grundriss-Modus je Raum einen Boden „Floor_<Raumname>“ und eine Decke „Ceiling_<Raumname>“.
+// Andere Scans haben keine solchen Teile – dann gibt es keine Raumliste und keinen Rundflug.
+const RAUM_DEUTSCH={'other':'Sonstiger Raum','new room':'Neuer Raum','bedroom':'Schlafzimmer','kitchen':'Küche','bathroom':'Bad','living room':'Wohnzimmer',
+  'dining room':'Esszimmer','hallway':'Flur','hall':'Flur','office':'Büro','laundry room':'Waschküche','laundry':'Waschküche','garage':'Garage','closet':'Abstellraum',
+  'storage':'Abstellraum','basement':'Keller','staircase':'Treppenhaus','stairs':'Treppenhaus','toilet':'WC','utility room':'Hauswirtschaftsraum','room':'Raum'};
+function raumName(roh){
+  let n=String(roh).replace(/_\d+$/,'').replace(/_/g,' ').replace(/\s+/g,' ').trim();
+  const m=/^(.*?)(\s*\(\d+\))?$/.exec(n),d=RAUM_DEUTSCH[m[1].toLowerCase()];if(d)n=d+(m[2]||'');
+  return n||'Raum';
+}
+function raeumeFinden(){
+  const boeden=new Map(),decken=new Map(),box=new T.Box3(),inv=V.modell.position;
+  V.modell.traverse(o=>{
+    const m=/^(Floor|Ceiling)_(.+)$/.exec(o.name||'');if(!m||/^Transition(_\d+)?$/i.test(m[2])||/^\d+$/.test(m[2]))return;   // „Floor_1“: zweiter Knoten „Floor“ (three.js zählt gleiche Namen hoch)
+    let hatFlaeche=false;o.traverse(k=>{if(k.isMesh)hatFlaeche=true;});if(!hatFlaeche)return;
+    box.setFromObject(o);if(box.isEmpty())return;
+    const key=m[2].replace(/_\d+$/,''),ziel=m[1]==='Floor'?boeden:decken,alt=ziel.get(key);
+    const b=box.clone().translate(inv.clone().negate());ziel.set(key,alt?alt.union(b):b);
+  });
+  const liste=[];let n=0;const namen=new Map();
+  for(const [key,b] of boeden){
+    const breite=b.max.x-b.min.x,tiefe=b.max.z-b.min.z;if(breite<.4||tiefe<.4)continue;   // Schwellen, Leisten
+    const boden=b.max.y,d=decken.get(key);let decke=d?d.min.y:boden+2.5;if(!(decke>boden+1))decke=boden+2.5;
+    let name=raumName(key);const z=(namen.get(name)||0)+1;namen.set(name,z);if(z>1)name+=' '+z;
+    liste.push({id:'r'+(++n),name,mitte:[(b.min.x+b.max.x)/2,(b.min.z+b.max.z)/2],boden,decke,breite,tiefe});
+  }
+  return liste;
+}
+/** Augenpunkt eines Raums (Welt-Koordinaten): Raummitte, 1,6 m über dem Boden, höchstens 25 cm unter der Decke. */
+function auge(r){const p=zuWelt([r.mitte[0],Math.min(r.boden+1.6,r.decke-.25),r.mitte[1]]);return p;}
+
+/* ---------- Kamerafluge ---------- */
+const sanft=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+/** Spielt Schritte nacheinander ab: {pos,ziel,ms} fliegt (Kamera und Blickpunkt), {drehen:winkel,ms} dreht den Blick um die senkrechte Achse. */
+function fliegen(schritte,fertig){
+  flugStopp();V.controls.enabled=false;
+  const a=V.anim={schritte,i:0,t0:performance.now(),von:{pos:V.camera.position.clone(),ziel:V.controls.target.clone()},fertig};
+  const lauf=now=>{
+    if(V.anim!==a)return;const s=a.schritte[a.i],t=Math.min(1,(now-a.t0)/s.ms);
+    if(s.drehen!=null){const off=a.von.pos.clone().sub(a.von.ziel).applyAxisAngle(new T.Vector3(0,1,0),s.drehen*t);V.controls.target.copy(a.von.ziel);V.camera.position.copy(a.von.ziel).add(off);}
+    else{const e=sanft(t);V.camera.position.lerpVectors(a.von.pos,s.pos,e);V.controls.target.lerpVectors(a.von.ziel,s.ziel,e);}
+    V.camera.lookAt(V.controls.target);V.controls.update();
+    if(!V.verloren){V.renderer.render(V.scene,V.camera);lageZeichnen();}
+    if(t>=1){a.i++;a.t0=now;a.von={pos:V.camera.position.clone(),ziel:V.controls.target.clone()};
+      if(s.dann)s.dann();
+      if(a.i>=a.schritte.length){V.anim=null;V.controls.enabled=true;zeichne();if(a.fertig)a.fertig();return;}}
+    requestAnimationFrame(lauf);
+  };
+  requestAnimationFrame(lauf);
+}
+function flugStopp(){if(V.anim){V.anim=null;if(V.controls)V.controls.enabled=true;}}
+/** Jemand greift ein (Maus, Rad, Esc): Flug und Rundflug enden, die Kamera bleibt, wo sie ist. */
+function flugUnterbrochen(){const t=!!S.tour;flugStopp();if(t)tourEnde(false,true);zeichne();}
+/** Schritte, um von hier in Raum r zu fliegen (aus einem anderen Raum über die Wände hinweg). */
+function flugNach(r){
+  const z=auge(r),start=V.camera.position.clone(),schritte=[];
+  const blick=new T.Vector3(.06,0,0);   // Kamera 6 cm hinter dem Augenpunkt: Ziehen dreht dann den Blick im Raum
+  if(S.raumAktiv&&S.raumAktiv!==r.id){
+    const hoch=V.groesse.y+1.5,mitte=start.clone().add(z).multiplyScalar(.5);mitte.y=hoch;
+    schritte.push({pos:mitte,ziel:z.clone().setY(z.y-1.6),ms:900});
+  }
+  schritte.push({pos:z.clone().sub(blick),ziel:z,ms:1300,dann:()=>{
+    // erst im Raum die Decke wieder zeigen – sonst sähe man beim Anflug nur das Dach
+    if(S.schnittVorRaum===undefined){S.schnittVorRaum=V.schnitt;}if(V.schnitt!=null)schnittSetzen(null,false);
+    S.raumAktiv=r.id;raumAnzeigen();}});
+  return schritte;
+}
+function raumFliegen(id,fertig){
+  const r=S.raeume.find(x=>x.id===id);if(!r||!V.modell)return;
+  if(S.modus==='messen')modus('ansehen');
+  fliegen(flugNach(r),fertig);
+}
+function raumVerlassen(){
+  if(!S.raumAktiv&&S.schnittVorRaum===undefined)return;
+  const vor=S.schnittVorRaum;S.raumAktiv=null;S.schnittVorRaum=undefined;
+  if(vor!=null)schnittSetzen(vor,false);raumAnzeigen();
+}
+function raumAnzeigen(){
+  const r=S.raeume.find(x=>x.id===S.raumAktiv);
+  for(const b of document.querySelectorAll('.raum')){const an=b.dataset.raum===S.raumAktiv;b.classList.toggle('akt',an);b.setAttribute('aria-pressed',an);}
+  if(S.tour){const t=S.tour;$('tourText').textContent='';$('tourText').append('Rundflug · ',el('b',{text:r?r.name:'…'}),` (${t.i+1} von ${t.liste.length})`);}
+  const ub=$('bUebersicht');if(!!ub!==!!S.raumAktiv)seiteFuellen();
+  kopfFuellen(S.demo?'Beispiel-Scan':S.name,r?'Im Raum: '+r.name:(aktiverScan()?`${S.scans.length} Scan${S.scans.length===1?'':'s'} · gezeigt: ${aktiverScan().name}`:'Einzelne Datei, ohne Projekt'));
+  zeichne();
+}
+
+/* ---------- Rundflug ---------- */
+/** Reihenfolge: vom ersten Raum der Datei aus immer zum nächstgelegenen noch nicht besuchten. */
+function tourReihe(){
+  const rest=[...S.raeume],out=[];if(!rest.length)return out;let jetzt=rest.shift();out.push(jetzt);
+  while(rest.length){let bi=0,bd=Infinity;rest.forEach((r,i)=>{const d=Math.hypot(r.mitte[0]-jetzt.mitte[0],r.mitte[1]-jetzt.mitte[1]);if(d<bd){bd=d;bi=i;}});jetzt=rest.splice(bi,1)[0];out.push(jetzt);}
+  return out.map(r=>r.id);
+}
+const UMSEHEN_MS=12000;
+function tourStart(){
+  if(!S.raeume.length||!V.modell)return;if(S.modus==='messen')modus('ansehen');
+  S.tour={liste:tourReihe(),i:0};$('tour').hidden=false;seiteFuellen();tourSchritt();
+}
+function tourSchritt(){
+  const t=S.tour;if(!t)return;const r=S.raeume.find(x=>x.id===t.liste[t.i]);
+  $('tourZurueck').disabled=t.i===0;$('tourWeiter').textContent=t.i+1<t.liste.length?'Nächster Raum ▶':'Fertig ▶';
+  raumAnzeigen();
+  fliegen([...flugNach(r),{drehen:-Math.PI*2,ms:UMSEHEN_MS}],()=>{if(S.tour!==t)return;if(t.i+1<t.liste.length){t.i++;tourSchritt();}else tourEnde(true);});
+}
+/** zurUebersicht: am Ende schräg aufs ganze Modell; bleiben: die Kamera bleibt im Raum (Eingriff, Anhalten). */
+function tourEnde(zurUebersicht,bleiben){
+  if(!S.tour)return;S.tour=null;$('tour').hidden=true;if(!bleiben)flugStopp();
+  seiteFuellen();raumAnzeigen();if(zurUebersicht)schraeg();
+}
+$('tourWeiter').onclick=()=>{const t=S.tour;if(!t)return;if(t.i+1<t.liste.length){t.i++;tourSchritt();}else tourEnde(true);};
+$('tourZurueck').onclick=()=>{const t=S.tour;if(!t||t.i===0)return;t.i--;tourSchritt();};
+$('tourStopp').onclick=()=>{flugStopp();tourEnde(false,true);};
 
 /* ---------- Punkte im Modell ---------- */
 const zuWelt=p=>new T.Vector3(p[0],p[1],p[2]).applyMatrix4(V.modell.matrixWorld);
@@ -5127,6 +5272,14 @@ function sv(tag,a){const e=document.createElementNS(SVG,tag);for(const [k,v] of 
 function lageZeichnen(){
   const svg=$('lage');svg.textContent='';if(!V.modell)return;
   const w=$('flaeche').clientWidth,h=$('flaeche').clientHeight;svg.setAttribute('viewBox',`0 0 ${w} ${h}`);
+  if(S.namenZeigen&&!S.raumAktiv&&!S.tour&&!V.anim)for(const r of S.raeume){
+    const y=V.schnitt!=null?Math.min(V.schnitt,r.boden+.05):r.decke,a=aufSchirm([r.mitte[0],y,r.mitte[1]],w,h);if(!a)continue;
+    const g=sv('g',{class:'raumname','data-raum':r.id,role:'button','aria-label':r.name+' – hineinfliegen'}),bw=r.name.length*7.4+18;
+    const t=sv('title',{});t.textContent=r.name+' – anklicken, um hineinzufliegen';g.append(t);
+    g.append(sv('rect',{x:a[0]-bw/2,y:a[1]-12,width:bw,height:24,rx:12,fill:'rgba(20,30,45,.82)',stroke:'#fff','stroke-width':1}));
+    const x=sv('text',{x:a[0],y:a[1]+4.5,'text-anchor':'middle'});x.textContent=r.name;g.append(x);
+    g.addEventListener('click',()=>raumFliegen(r.id));svg.append(g);
+  }
   for(const m of messungen()){
     const a=aufSchirm(m.a,w,h),b=aufSchirm(m.b,w,h);if(!a||!b)continue;
     const g=sv('g',{'data-id':m.id}),dick=m.id===S.gewaehlt?4:2.5;
@@ -5144,12 +5297,13 @@ function lageZeichnen(){
 /* ---------- Maus im Bild ---------- */
 (function(){
   const c=$('gl');let unten=null;
-  c.addEventListener('pointerdown',e=>{unten=e.button===0?[e.clientX,e.clientY]:null;});
+  c.addEventListener('pointerdown',e=>{unten=e.button===0?[e.clientX,e.clientY]:null;if(V.anim)flugUnterbrochen();});
+  c.addEventListener('wheel',()=>{if(V.anim)flugUnterbrochen();},{passive:true});
   c.addEventListener('pointermove',e=>{if(S.modus==='messen'&&S.erster){const r=c.getBoundingClientRect();S.maus=[e.clientX-r.left,e.clientY-r.top];zeichne();}});
   c.addEventListener('pointerup',e=>{if(!unten)return;const weit=Math.hypot(e.clientX-unten[0],e.clientY-unten[1]);unten=null;if(weit<5&&S.modus==='messen')messKlick(e);});
   c.addEventListener('dblclick',e=>{if(S.modus!=='ansehen')return;const p=treffer(e);if(!p)return;const z=zuWelt(p),v=V.camera.position.clone().sub(V.controls.target);blick(z.clone().add(v),z);});
   c.addEventListener('contextmenu',e=>e.preventDefault());
-  addEventListener('keydown',e=>{if(e.key==='Escape'&&S.modus==='messen'){if(S.erster){S.erster=null;S.maus=null;hinweisMessen();zeichne();}else modus('ansehen');}});
+  addEventListener('keydown',e=>{if(e.key==='Escape'&&(S.tour||V.anim)&&S.modus!=='messen'){flugUnterbrochen();return;}if(e.key==='Escape'&&S.modus==='messen'){if(S.erster){S.erster=null;S.maus=null;hinweisMessen();zeichne();}else modus('ansehen');}});
 })();
 
 /* ---------- Messen ---------- */
@@ -5191,6 +5345,15 @@ function seiteFuellen(){
     if(S.fremd.length)s.append(el('div',{class:'gelb'},el('b',{text:`${S.fremd.length} Datei${S.fremd.length===1?'':'en'} im Ordner „Scans“ kann ScanKit nicht lesen: `}),S.fremd.slice(0,3).join(', ')+(S.fremd.length>3?' …':'')+'. ScanKit liest den GLTF-Export aus Polycam (.glb oder .gltf). Eine ZIP-Datei bitte erst entpacken.'));
   }
   for(const p of S.probleme)s.append(el('div',{class:'gelb',text:p}));
+  if(V.modell&&S.raeume.length){
+    s.append(el('h3',{text:`Räume (${S.raeume.length})`}));
+    s.append(el('div',{class:'reihe'},el('button',{class:'btn klein primary',type:'button',id:'bTour',onclick:()=>S.tour?tourEnde(true):tourStart(),text:S.tour?'Rundflug anhalten':'▶ Rundflug durch alle Räume'}),
+      S.raumAktiv?el('button',{class:'btn klein',type:'button',id:'bUebersicht',onclick:()=>schraeg(),text:'Zurück zur Übersicht'}):null));
+    for(const r of S.raeume)s.append(el('button',{class:'raum'+(r.id===S.raumAktiv?' akt':''),type:'button','data-raum':r.id,'aria-pressed':r.id===S.raumAktiv?'true':'false',title:'In diesen Raum fliegen',onclick:()=>{tourEnde(false);raumFliegen(r.id);}},
+      el('span',{text:r.name}),el('small',{text:`ca. ${komma(r.breite,1)} × ${komma(r.tiefe,1)} m`})));
+    s.append(el('label',{class:'haken'},el('input',{type:'checkbox',id:'namenZeigen',checked:S.namenZeigen,onchange:e=>{S.namenZeigen=e.target.checked;zeichne();}}),'Raumnamen im Modell zeigen'));
+    s.append(el('p',{class:'leise',text:'Die Räume und ihre Namen stammen aus Polycam. Im Raum: ziehen, um dich umzusehen.'}));
+  }
   if(V.modell){
     const liste=messungen();
     s.append(el('h3',{text:'Messungen'}));
@@ -5240,7 +5403,7 @@ async function scanZeigen(pfad){
 /* ---------- Projekt öffnen ---------- */
 function allesLeeren(){
   ladeLauf++;modellWeg();
-  Object.assign(S,{dir:null,name:'',nr:'',demo:false,lokal:false,daten:null,dateiStand:null,scans:[],fremd:[],aktiv:null,erster:null,maus:null,gewaehlt:null,probleme:[],info:null,gespeichertUm:null,speicherFehler:null});
+  flugStopp();Object.assign(S,{dir:null,name:'',nr:'',demo:false,lokal:false,daten:null,dateiStand:null,scans:[],fremd:[],aktiv:null,erster:null,maus:null,gewaehlt:null,probleme:[],info:null,raeume:[],raumAktiv:null,schnittVorRaum:undefined,letzterSchnitt:null,tour:null,gespeichertUm:null,speicherFehler:null});
   bedienung(false);arbeit(null);zeichne();
 }
 async function projektOeffnen(dir,zeige){
@@ -5345,7 +5508,7 @@ async function ansichtRechnen(){
 }
 const dateiName=t=>String(t).replace(/[\\/:*?"<>|]+/g,' ').replace(/\s+/g,' ').trim()||'Scan';
 async function ansichtAlsFoto(){
-  if(!V.modell)return;const sc=aktiverScan(),basis=dateiName(S.demo?'Beispiel':sc?sc.name:'Scan');
+  if(!V.modell)return;const sc=aktiverScan(),rm=S.raeume.find(r=>r.id===S.raumAktiv),basis=dateiName((S.demo?'Beispiel':sc?sc.name:'Scan')+(rm?' - '+rm.name:''));
   let blob;try{blob=await ansichtRechnen();}catch(e){melde(String(e.message||e),8000);return;}
   if(S.demo||S.lokal){
     const a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=basis+' - Ansicht 1.jpg';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);
@@ -5407,8 +5570,11 @@ $('ordner').onclick=()=>ordnerOeffnen();
 function beispielModell(){
   const pos=[],col=[],farbe=new T.Color();
   const viereck=(a,b,c,d,hex,hell=1)=>{farbe.set(hex).multiplyScalar(hell);for(const p of [a,b,c,a,c,d]){pos.push(p[0],p[1],p[2]);col.push(farbe.r,farbe.g,farbe.b);}};
-  const H=2.5,raeume=[[-4,-3,.5,.5,'#b08a62','#e4dfd4'],[.5,-3,4,.5,'#8d8a84','#4a433c'],[-4,.5,4,1.7,'#9a8468','#ddd7cb'],[-4,1.7,-.5,4,'#b59870','#e4dfd4'],[-.5,1.7,4,4,'#8fa3a8','#e4dfd4']];
-  for(const r of raeume){viereck([r[0],0,r[1]],[r[2],0,r[1]],[r[2],0,r[3]],[r[0],0,r[3]],r[4]);viereck([r[0],H,r[1]],[r[2],H,r[1]],[r[2],H,r[3]],[r[0],H,r[3]],r[5]);}
+  const H=2.5,raeume=[[-4,-3,.5,.5,'#b08a62','#e4dfd4','Wohnzimmer'],[.5,-3,4,.5,'#8d8a84','#4a433c','Küche (Brandraum)'],[-4,.5,4,1.7,'#9a8468','#ddd7cb','Flur'],[-4,1.7,-.5,4,'#b59870','#e4dfd4','Schlafzimmer'],[-.5,1.7,4,4,'#8fa3a8','#e4dfd4','Bad']];
+  const gruppe=new T.Group(),boeden=[];
+  for(const r of raeume){viereck([r[0],H,r[1]],[r[2],H,r[1]],[r[2],H,r[3]],[r[0],H,r[3]],r[5]);
+    const g=new T.BufferGeometry(),c=new T.Color(r[4]);g.setAttribute('position',new T.Float32BufferAttribute([r[0],0,r[1],r[2],0,r[3],r[2],0,r[1], r[0],0,r[1],r[0],0,r[3],r[2],0,r[3]],3));
+    const m=new T.Mesh(g,new T.MeshBasicMaterial({color:c,side:T.DoubleSide}));m.name='Floor_'+r[6];boeden.push(m);}
   viereck([1.2,.01,-2.3],[3.6,.01,-2.3],[3.9,.01,-1.2],[1,.01,-1.3],'#4f4a45');
   const W='#d9d3c7',R='#5c534a',waende=[[-4,-3,.5,-3,W],[.5,-3,4,-3,R],[4,-3,4,.5,R],[4,.5,4,1.7,W],[4,1.7,4,4,W],[4,4,-.5,4,W],[-.5,4,-4,4,W],[-4,4,-4,1.7,W],[-4,1.7,-4,.5,W],[-4,.5,-4,-3,W],
     [.5,-3,.5,-.8,'#8a8177'],[.5,.1,.5,.5,W],[-4,.5,-2.5,.5,W],[-1.5,.5,.5,.5,W],[.5,.5,1.5,.5,'#a39a8e'],[2.5,.5,4,.5,'#a39a8e'],[-4,1.7,-3,1.7,W],[-2,1.7,-.5,1.7,W],[-.5,1.7,1,1.7,W],[2,1.7,4,1.7,W],[-.5,1.7,-.5,4,W]];
@@ -5417,7 +5583,7 @@ function beispielModell(){
     const [x1,z1,x2,z2,h,c]=b;viereck([x1,h,z1],[x2,h,z1],[x2,h,z2],[x1,h,z2],c);
     viereck([x1,0,z1],[x2,0,z1],[x2,h,z1],[x1,h,z1],c,.8);viereck([x2,0,z1],[x2,0,z2],[x2,h,z2],[x2,h,z1],c,.9);viereck([x2,0,z2],[x1,0,z2],[x1,h,z2],[x2,h,z2],c,.8);viereck([x1,0,z2],[x1,0,z1],[x1,h,z1],[x1,h,z2],c,.9);}
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(col,3));
-  return new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}));
+  gruppe.add(new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})),...boeden);return gruppe;
 }
 function beispielZeigen(){
   allesLeeren();

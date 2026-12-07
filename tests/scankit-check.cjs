@@ -41,12 +41,37 @@ const schritt=t=>console.log('✓ '+t);
 
   // ---- Beispiel ----
   await page.click('#sKnoepfe >> text=Beispiel ansehen');await bereit();
-  await anzahl('#lage g',1);
-  assert.equal(await page.locator('#lage g text').textContent(),'ca. 3,50 m');
+  await anzahl('#lage g[data-id]',1);
+  assert.equal(await page.locator('#lage g[data-id] text').textContent(),'ca. 3,50 m');
   assert.match(await page.locator('#schnittText').textContent(),/Schnitt bei 1,4 m/);
   assert.match(await page.locator('#stand').textContent(),/Beispiel/);
   await shot('01-beispiel');
   schritt('Beispiel: Modell, Messung „ca. 3,50 m“, Schnitt bei 1,4 m');
+
+  // ---- Räume, Decke-Knopf, Hineinfliegen, Rundflug (Beispiel hat 5 Räume als Floor_<Name>) ----
+  await anzahl('.raum',5);await anzahl('#lage g.raumname',5);
+  assert.deepEqual(await page.locator('.raum span').allTextContents(),['Wohnzimmer','Küche (Brandraum)','Flur','Schlafzimmer','Bad']);
+  assert.equal(await page.locator('#bDecke').getAttribute('aria-pressed'),'true');
+  await page.click('#bDecke');assert.equal(await page.evaluate(()=>V.schnitt),null);assert.equal(await page.locator('#bDecke').getAttribute('aria-pressed'),'false');
+  await page.click('#bDecke');assert.ok(Math.abs(await page.evaluate(()=>V.schnitt)-1.4)<.01,'Decke ab nimmt die letzte Schnitthöhe');
+  await page.locator('#lage g.raumname[data-raum]').nth(2).click();
+  await page.waitForFunction(()=>S.raumAktiv==='r3'&&!V.anim,null,{timeout:8000});
+  assert.equal(await page.evaluate(()=>V.schnitt),null,'im Raum ist die Decke wieder da');
+  assert.match(await page.locator('#pInfo').textContent(),/Im Raum: Flur/);await anzahl('#lage g.raumname',0);
+  const dlr=page.waitForEvent('download');await page.click('#bFoto');assert.equal((await dlr).suggestedFilename(),'Beispiel - Flur - Ansicht 1.jpg');
+  await shot('02a-im-raum');
+  await page.click('#bUebersicht');await page.waitForFunction(()=>!S.raumAktiv&&!V.anim,null,{timeout:8000});
+  assert.ok(Math.abs(await page.evaluate(()=>V.schnitt)-1.4)<.01,'Schnitt nach dem Verlassen wieder da');
+  await page.click('#bTour');await page.waitForFunction(()=>S.tour&&S.raumAktiv,null,{timeout:8000});
+  assert.equal(await page.locator('#tour').isVisible(),true);assert.match(await page.locator('#tourText').textContent(),/\(1 von 5\)/);
+  assert.ok(await page.locator('#tourZurueck').isDisabled());
+  await page.click('#tourWeiter');await page.waitForFunction(()=>S.tour&&S.tour.i===1&&S.raumAktiv===S.tour.liste[1],null,{timeout:8000});
+  assert.match(await page.locator('#tourText').textContent(),/\(2 von 5\)/);
+  await shot('02b-rundflug');
+  await page.click('#tourStopp');assert.equal(await page.evaluate(()=>S.tour),null);assert.equal(await page.locator('#tour').isVisible(),false);
+  assert.ok(await page.evaluate(()=>!!S.raumAktiv),'nach Anhalten bleibt die Kamera im Raum');
+  await page.click('#bUebersicht');await page.waitForFunction(()=>!S.raumAktiv&&!V.anim,null,{timeout:8000});
+  schritt('Räume: 5 Namen, „Decke ab“ an/aus, Hineinfliegen (Decke da), Foto mit Raumname, Rundflug weiter/anhalten, zurück');
 
   // ---- Archiv anlegen (nur ASCII-Dateinamen: die Test-Chromes können im OPFS keine Umlaute) ----
   const t=testScan('Raum'),t2=testScan('Zwei'),b64=b=>b.toString('base64');
@@ -98,8 +123,8 @@ const schritt=t=>console.log('✓ '+t);
   assert.match(await page.locator('#hinweis').textContent(),/zweiten Punkt/);
   await anzahl('#ersterPunkt',1);
   await page.mouse.move(b[0],b[1]);await page.mouse.click(b[0],b[1]);
-  await anzahl('#lage g',1);
-  assert.equal(await page.locator('#lage g text').textContent(),'ca. 2,50 m');
+  await anzahl('#lage g[data-id]',1);
+  assert.equal(await page.locator('#lage g[data-id] text').textContent(),'ca. 2,50 m');
   assert.equal(await page.locator('.mz b').textContent(),'ca. 2,50 m');
   // gleich umbenennen (das Feld hat den Fokus)
   await page.keyboard.type('Wand A bis Wand C');await page.keyboard.press('Tab');
@@ -135,7 +160,7 @@ const schritt=t=>console.log('✓ '+t);
   // ---- zweiter Scan: .gltf mit .bin und Bild daneben, eigene Messungen ----
   await page.click('.scan[data-pfad="Termin 2/Zwei.gltf"]');await page.waitForFunction(()=>S.aktiv==='Termin 2/Zwei.gltf'&&!!V.modell&&!document.getElementById('arbeit').classList.contains('auf'));
   assert.match(await page.locator('#modellInfo').textContent(),/3,5 × 4,0 m/);
-  await anzahl('#lage g',0);assert.equal(await page.locator('.mz').count(),0);
+  await anzahl('#lage g[data-id]',0);assert.equal(await page.locator('.mz').count(),0);
   assert.equal(await page.locator('#schnittText').textContent(),'ganzes Modell');
   assert.ok(await page.evaluate(()=>{let da=false;V.modell.traverse(o=>{if(o.isMesh&&o.material.map&&o.material.map.image&&o.material.map.image.width===8)da=true;});return da;}),'Bild neben der .gltf geladen');
   schritt('.gltf mit .bin und Bild im Unterordner geladen, Messungen je Scan getrennt');
@@ -144,8 +169,8 @@ const schritt=t=>console.log('✓ '+t);
   await page.evaluate(()=>speichernJetzt());
   await page.close();page=await neueSeite();await page.goto(url+'#projekt='+encodeURIComponent(PROJ));await bereit();
   assert.equal(await page.locator('.mz input').inputValue(),'Wand A bis Wand C');
-  await anzahl('#lage g',1);
-  assert.equal(await page.locator('#lage g text').textContent(),'ca. 2,50 m');
+  await anzahl('#lage g[data-id]',1);
+  assert.equal(await page.locator('#lage g[data-id] text').textContent(),'ca. 2,50 m');
   assert.match(await page.locator('#schnittText').textContent(),/Schnitt bei 1,5 m/);
   // Schieber ganz nach rechts → ganzes Modell, wird gespeichert
   await page.locator('#schnitt').evaluate(e=>{e.value=100;e.dispatchEvent(new Event('input'));e.dispatchEvent(new Event('change'));});

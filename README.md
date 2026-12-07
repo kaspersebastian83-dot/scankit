@@ -14,6 +14,24 @@ Aus der Projektzentrale: `#projekt=<Ordnername>` – der Archivordner kommt wie 
 Entwurf und Entscheidungen: Claude-Doc „ScanKit – Entwurf für die erste Fassung“ (07.12.2026, S1–S9). Basti am 07.12.2026:
 „Okay, build it in the first version, please.“ – gebaut nach den Empfehlungen S1–S6.
 
+## 0.2.0 (07.12.2026) – Decke-Knopf, Räume und Rundflug
+
+Basti: „like a button to cut off the ceiling of the plan, and also to be able to get a kind of fly-through tour through each room“.
+
+- **Knopf „Decke ab“** unten in der Leiste: schaltet die Decke mit einem Klick ab und wieder an. Er nimmt die zuletzt benutzte
+  Schnitthöhe (sonst 1,5 m oder 60 % der Modellhöhe). Der Schieber heißt jetzt „Schnitthöhe“.
+- **Räume aus Polycam:** Im Grundriss-Modus schreibt Polycam die Raumnamen in die Datei (Boden- und Deckenteile je Raum). ScanKit
+  liest sie, übersetzt die üblichen englischen Namen (Living Room → Wohnzimmer usw.) und zeigt rechts die Liste „Räume“ mit ungefährer
+  Größe. Im Modell stehen die Namen als anklickbare Schilder (abschaltbar). Scans ohne Raumnamen (z. B. „Space“-Modus) zeigen keine Liste.
+- **Hineinfliegen:** Klick auf einen Raum (Liste oder Schild) → die Kamera fliegt in Augenhöhe (1,60 m) in die Raummitte, die Decke ist
+  dort wieder da. Ziehen dreht den Blick. „Zurück zur Übersicht“ oder „Schräg“ holen die Gesamtansicht samt Schnitt zurück.
+- **Rundflug:** „▶ Rundflug durch alle Räume“ fliegt nacheinander jeden Raum an (immer zum nächstgelegenen), dreht sich dort einmal
+  langsam um (12 s) und fliegt weiter. Oben eine Leiste mit ◀ / „Nächster Raum ▶“ / „Anhalten“. Ziehen mit der Maus, Mausrad oder Esc
+  hält an; die Kamera bleibt dann im Raum.
+- **„Ansicht als Foto“ im Raum** bekommt den Raumnamen in den Dateinamen: „<Scan> - <Raum> - Ansicht 1.jpg“.
+- Das Beispiel hat jetzt fünf benannte Räume, damit man das ohne eigenen Scan ausprobieren kann.
+- Geprüft mit dem echten Grundriss-Scan (14 Räume erkannt, Namen stimmen) und im Browser-Test mit dem Beispiel.
+
 ## 0.1.1 (07.12.2026) – erster echter Polycam-Scan
 
 Geprüft mit einem echten Export aus einem Projekt (Polycam-Grundriss-Modus, unter 1 MB; die Datei liegt nicht im Repository):
