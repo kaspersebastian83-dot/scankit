@@ -4901,7 +4901,7 @@ root.SpektronOrdner = api;
 </script>
 <script>
 'use strict';
-const VERSION='0.4.0';
+const VERSION='0.4.1';
 const FORMAT='spektron-scankit',FORMAT_VERSION=1;
 const APP_ORDNER='ScanKit',DATEI='_ScanKit.json',VORHER='_ScanKit.vorher.json';
 const SCAN_ORDNER='Scans',ANSICHT_ORDNER='Scan Ansichten';
@@ -4994,14 +4994,20 @@ async function skOrdner(anlegen){
   try{return await sp.getDirectoryHandle(APP_ORDNER,{create:!!anlegen});}catch{return null;}
 }
 async function datenLesen(){
-  S.daten=leereDaten();S.dateiStand=null;
+  const dir=S.dir;S.daten=leereDaten();S.dateiStand=null;
   const sk=await skOrdner(false),fh=sk&&await dateiFinden(sk,DATEI);if(!fh)return;
   const f=await fh.getFile();let o;try{o=JSON.parse(await f.text());}catch{throw Error('Die Datei „'+DATEI+'“ ist beschädigt. Die Fassung davor liegt daneben als „'+VORHER+'“.');}
+  if(S.dir!==dir)return;   // inzwischen anderes Projekt geöffnet
   S.daten=datenPruefen(o);S.dateiStand=f.lastModified;
 }
 function speichern(){if(S.demo||S.lokal){standZeigen();return;}clearTimeout(S.speichernTimer);S.speichernTimer=setTimeout(()=>speichernJetzt().catch(()=>{}),700);standZeigen('wird gespeichert …');}
-async function speichernJetzt(){
-  clearTimeout(S.speichernTimer);if(S.demo||S.lokal||!S.dir||!S.daten)return;
+let speicherLauf=Promise.resolve();
+/** Speichert sofort. Schreibvorgänge laufen nacheinander – sonst hielte der zweite den ersten für eine fremde Änderung. */
+function speichernJetzt(){clearTimeout(S.speichernTimer);S.speichernTimer=null;return speicherLauf=speicherLauf.then(speichernSchreiben);}
+/** Vor einem Wechsel und vor „Neu einlesen“: eine eben gemachte Änderung noch speichern. false = woanders wurde gespeichert (die Meldung steht da). */
+async function speichernFertig(){if(!S.speichernTimer){await speicherLauf;return true;}await speichernJetzt();return S.speicherFehler!=='anders';}
+async function speichernSchreiben(){
+  if(S.demo||S.lokal||!S.dir||!S.daten)return;
   try{
     const sk=await skOrdner(true);if(!sk)throw Error('Der Ordner „_Spektron\\ScanKit“ lässt sich nicht anlegen.');
     const alt=await dateiFinden(sk,DATEI);
@@ -5033,21 +5039,21 @@ function standZeigen(text){
 const LESBAR=/\.(glb|gltf)$/i,FREMD=/\.(zip|obj|fbx|stl|dae|usdz|ply|las|laz|xyz|pts|dxf)$/i;
 /** Alle Scans unter „Scans“ (bis 3 Ebenen tief, Ordner mit „_“ oder „.“ vorn zählen nicht). Pfad relativ zu „Scans“ mit „/“. */
 async function scansLesen(){
-  S.scans=[];S.fremd=[];
+  const scans=S.scans=[],fremd=S.fremd=[];
   const wurzel=await ordnerFinden(S.dir,SCAN_ORDNER);if(!wurzel)return false;
   const lauf=async(d,vor,tiefe)=>{
     for await(const h of d.values()){
       if(h.kind==='directory'){if(tiefe<3&&!/^[_.]/.test(h.name))await lauf(h,vor+h.name+'/',tiefe+1);continue;}
-      if(LESBAR.test(h.name)){const f=await h.getFile();S.scans.push({pfad:vor+h.name,name:h.name.replace(/\.[^.]+$/,''),ordner:vor.replace(/\/$/,''),fh:h,dir:d,groesse:f.size,geaendert:f.lastModified});}
+      if(LESBAR.test(h.name)){const f=await h.getFile();scans.push({pfad:vor+h.name,name:h.name.replace(/\.[^.]+$/,''),ordner:vor.replace(/\/$/,''),fh:h,dir:d,groesse:f.size,geaendert:f.lastModified});}
       else if(/\.zip$/i.test(h.name))zips.push({vor,h});
-      else if(FREMD.test(h.name))S.fremd.push(vor+h.name);
+      else if(FREMD.test(h.name))fremd.push(vor+h.name);
     }
   };
   const zips=[];await lauf(wurzel,'',0);
   // eine ZIP-Datei mit demselben Namen wie ein Scan (im selben Ordner) = die Fotos dieser Aufnahme (Polycam-Rohdaten)
-  for(const z of zips){const sc=S.scans.find(x=>x.ordner===z.vor.replace(/\/$/,'')&&gleichName(x.name.trim(),z.h.name.replace(/\.zip$/i,'').trim()));
-    if(sc){sc.zipFh=z.h;sc.zipName=z.h.name;}else S.fremd.push(z.vor+z.h.name);}
-  S.scans.sort((a,b)=>a.pfad.localeCompare(b.pfad,'de',{numeric:true}));
+  for(const z of zips){const sc=scans.find(x=>x.ordner===z.vor.replace(/\/$/,'')&&gleichName(x.name.trim(),z.h.name.replace(/\.zip$/i,'').trim()));
+    if(sc){sc.zipFh=z.h;sc.zipName=z.h.name;}else fremd.push(z.vor+z.h.name);}
+  scans.sort((a,b)=>a.pfad.localeCompare(b.pfad,'de',{numeric:true}));
   return true;
 }
 
@@ -5940,13 +5946,16 @@ async function scanZeigen(pfad){
 }
 
 /* ---------- Projekt öffnen ---------- */
+/** Jedes Leeren zählt weiter: ein noch laufendes Öffnen merkt daran, dass inzwischen etwas anderes geöffnet wurde, und hört auf. */
+let oeffnenLauf=0;
 function allesLeeren(){
-  ladeLauf++;modellWeg();
+  oeffnenLauf++;ladeLauf++;modellWeg();
   flugStopp();Object.assign(S,{dir:null,name:'',nr:'',demo:false,lokal:false,daten:null,dateiStand:null,scans:[],fremd:[],aktiv:null,erster:null,maus:null,gewaehlt:null,probleme:[],info:null,raeume:[],reihe:[],raumAktiv:null,schnittVorRaum:undefined,letzterSchnitt:null,tour:null,ring:null,fotos:null,fotoNr:null,punkteZeigen:false,gespeichertUm:null,speicherFehler:null});
   bedienung(false);arbeit(null);zeichne();
 }
 async function projektOeffnen(dir,zeige){
-  allesLeeren();
+  if(!await speichernFertig())return false;
+  allesLeeren();const lauf=oeffnenLauf;
   if(!SO){startZeigen({titel:'Fehler',text:'Ein Teil der App fehlt (spektron-ordner.js). Bitte ScanKit neu laden.',knoepfe:[]});return false;}
   if(!istProjekt(dir.name)&&!(await ordnerFinden(dir,'_Spektron'))){
     startZeigen({eyebrow:'Ordner',titel:dir.name,text:'Das ist kein Projektordner. Wähl den Ordner eines Projekts – sein Name beginnt mit der Projektnummer, z. B. „26.0123 Musterstraße Musterstadt Dr. Ka“.',knoepfe:[{...K.ordner,primary:true},K.beispiel]});seiteFuellen();return false;}
@@ -5956,8 +5965,8 @@ async function projektOeffnen(dir,zeige){
   S.dir=dir;S.name=dir.name;S.nr=projektNr(dir.name);kopfFuellen(dir.name,'Wird gelesen …');
   try{
     arbeit('Projekt wird gelesen …',0);
-    await datenLesen();
-    const hatOrdner=await scansLesen();
+    await datenLesen();if(lauf!==oeffnenLauf)return false;
+    const hatOrdner=await scansLesen();if(lauf!==oeffnenLauf)return false;
     arbeit(null);projektInUrl(dir.name);
     kopfFuellen(S.name,`${S.scans.length} Scan${S.scans.length===1?'':'s'} im Ordner „Scans“`);
     if(!S.scans.length){seiteFuellen();leerZeigen(hatOrdner);return true;}
@@ -5965,6 +5974,7 @@ async function projektOeffnen(dir,zeige){
     await scanZeigen(ziel.pfad);
     return true;
   }catch(e){
+    if(lauf!==oeffnenLauf)return false;
     arbeit(null);seiteFuellen();
     startZeigen({eyebrow:'Projekt',titel:dir.name,text:'Das Projekt lässt sich nicht öffnen: '+(e&&e.message||e),knoepfe:[K.ordner,K.beispiel]});return false;
   }
@@ -5976,7 +5986,8 @@ function leerZeigen(hatOrdner){
       (S.fremd.length?`\n\nIm Ordner lieg${S.fremd.length===1?'t eine Datei':'en '+S.fremd.length+' Dateien'} in einem anderen Format (${S.fremd.slice(0,3).join(', ')}${S.fremd.length>3?' …':''}). Eine ZIP-Datei bitte erst entpacken.`:''),
     knoepfe:[{text:'Scans hinzufügen …',primary:true,aktion:()=>$('scanWahl').click()},{text:'Neu einlesen',aktion:()=>neuEinlesen()},K.ordner]});
 }
-async function neuEinlesen(){if(S.dir){const d=S.dir,a=S.aktiv;await projektOeffnen(d,a);}}
+let liestNeu=false;   // Doppelklick: der zweite Klick zählt nicht
+async function neuEinlesen(){if(!S.dir||liestNeu)return;liestNeu=true;try{await projektOeffnen(S.dir,S.aktiv);}finally{liestNeu=false;}}
 async function gleicherInhalt(a,b){if(a.size!==b.size)return false;const n=Math.min(a.size,65536);const [x,y]=await Promise.all([a.slice(0,n).arrayBuffer(),b.slice(0,n).arrayBuffer()]);const u=new Uint8Array(x),v=new Uint8Array(y);for(let i=0;i<n;i++)if(u[i]!==v[i])return false;return true;}
 /** Gewählte Dateien nach „Scans“ kopieren (nie überschreiben), dann neu einlesen. */
 async function scansHinzufuegen(files){
@@ -6002,6 +6013,7 @@ $('scanWahl').onchange=e=>{const l=[...e.target.files];e.target.value='';if(l.le
 /* ---------- Einzelne Datei ohne Projekt ---------- */
 async function dateiOeffnen(files){
   const haupt=files.find(f=>LESBAR.test(f.name));if(!haupt){melde('Bitte eine .glb- oder .gltf-Datei wählen (GLTF-Export aus Polycam).',7000);return;}
+  if(!await speichernFertig())return;
   allesLeeren();S.lokal=true;S.name=haupt.name;S.daten=leereDaten();
   const pfad=haupt.name,zip=files.find(f=>/\.zip$/i.test(f.name));
   S.scans=[{pfad,name:haupt.name.replace(/\.[^.]+$/,''),ordner:'',fh:{getFile:async()=>haupt},dir:null,groesse:haupt.size,geaendert:haupt.lastModified,zipFh:zip?{getFile:async()=>zip}:null,zipName:zip?zip.name:null}];
@@ -6082,7 +6094,8 @@ function projektInUrl(name){
 }
 let zentraleLauf=0;
 async function ausZentrale(name){
-  const lauf=++zentraleLauf;allesLeeren();kopfFuellen(name,'');seiteFuellen();
+  const lauf=++zentraleLauf;if(!await speichernFertig()||lauf!==zentraleLauf)return;
+  allesLeeren();kopfFuellen(name,'');seiteFuellen();
   startZeigen({eyebrow:'Aus der Projektzentrale',titel:`Projekt ${name}`,text:'Wird geöffnet …',knoepfe:[]});
   const root=await archiv();if(lauf!==zentraleLauf)return;
   if(!root){startZeigen({eyebrow:'Aus der Projektzentrale',titel:`Projekt ${name}`,text:'Der Archivordner ist in diesem Browser noch nicht bekannt. Öffne ihn einmal in der Projektzentrale – oder wähl hier den Projektordner selbst.',knoepfe:[{...K.ordner,primary:true},K.beispiel]});return;}
@@ -6129,7 +6142,8 @@ function beispielModell(){
   const moebel=[[-3.7,-2.7,-1.7,-1.9,.8,'#6f7f8f'],[-2.6,-1,-1.4,-.3,.45,'#7a5c3e'],[.8,-2.9,3.8,-2.3,.9,'#3b3531'],[-3.8,2.2,-2,3.8,.5,'#c9c3b8'],[2.2,3.1,3.9,3.9,.6,'#e8ecee']].map((b,k)=>kiste(b[0],0,b[1],b[2],b[4],b[3],b[5],'Moebel_'+k));
   return gruppe('Polycam',gruppe('Walls',...wandTeile),gruppe('Floors',...boeden,fleck),gruppe('Ceilings',...decken),gruppe('Openings',gruppe('Doors',...tueren)),gruppe('Objects',gruppe('Furniture',...moebel)));
 }
-function beispielZeigen(){
+async function beispielZeigen(){
+  if(!await speichernFertig())return;
   allesLeeren();
   if(!viewerStart()){startZeigen({eyebrow:'3D-Anzeige',titel:'Kein 3D möglich',text:T?'Dieser Browser oder Rechner kann kein 3D anzeigen (WebGL fehlt).':'Ein Teil der App fehlt (three.js). Bitte ScanKit neu laden.',knoepfe:[]});return;}
   S.demo=true;S.name='Beispiel-Scan';S.aktiv='Beispiel';S.daten=leereDaten();
