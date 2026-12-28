@@ -241,6 +241,16 @@ const schritt=t=>console.log('✓ '+t);
   assert.equal(await lies('_Spektron/ScanKit/_ScanKit.json').then(d=>JSON.parse(d.text).fremd),'von woanders');
   schritt('„Scans hinzufügen …“ kopiert nach „Scans“ und überschreibt nichts');
 
+  // ---- sofort nach einer Änderung „Neu einlesen“: die Änderung ist gespeichert; Doppelklick liest nicht doppelt ----
+  await page.locator('.scan',{hasText:'Raum'}).click();await page.waitForFunction(()=>S.aktiv==='Raum.glb'&&!!V.modell&&!document.getElementById('arbeit').classList.contains('auf'),null,{timeout:30000});
+  await page.locator('.mz input').fill('Kurz vorher umbenannt');await page.evaluate(()=>{document.activeElement.blur();document.getElementById('bNeu').click();});
+  await page.waitForTimeout(400);await bereit();
+  assert.equal(await page.locator('.mz input').inputValue(),'Kurz vorher umbenannt','Änderung kurz vor „Neu einlesen“ ging verloren');
+  assert.equal(JSON.parse((await lies('_Spektron/ScanKit/_ScanKit.json')).text).scans['Raum.glb'].messungen[0].name,'Kurz vorher umbenannt');
+  await page.locator('#bNeu').dblclick();await page.waitForTimeout(400);await bereit();
+  assert.deepEqual(await page.locator('.scan .t b').allTextContents(),['Neu','Raum','Zwei'],'Doppelklick auf „Neu einlesen“ zeigt Scans doppelt');
+  schritt('„Neu einlesen“ direkt nach einer Änderung verliert nichts, Doppelklick zeigt keine Scans doppelt');
+
   // ---- Fotos der Aufnahme: ZIP mit Polycam-Rohdaten neben dem Scan (erfundene L-Wohnung, Aufnahme gedreht und verschoben) ----
   const jpegs=(await page.evaluate(()=>{const o=[];for(let i=0;i<6;i++){const c=document.createElement('canvas');c.width=320;c.height=240;const x=c.getContext('2d');
     x.fillStyle=`hsl(${i*60},60%,55%)`;x.fillRect(0,0,320,240);o.push(c.toDataURL('image/jpeg',.8).split(',')[1]);}return o;})).map(x=>Buffer.from(x,'base64'));
