@@ -14,6 +14,13 @@ Aus der Projektzentrale: `#projekt=<Ordnername>` – der Archivordner kommt wie 
 Entwurf und Entscheidungen: Claude-Doc „ScanKit – Entwurf für die erste Fassung“ (07.12.2026, S1–S9). Basti am 07.12.2026:
 „Okay, build it in the first version, please.“ – gebaut nach den Empfehlungen S1–S6.
 
+## 0.4.1 (27.12.2026) – Durchsicht: nichts geht mehr verloren beim Neu-Einlesen
+
+- Wer etwas umbenannte oder maß und gleich danach „Neu einlesen“ klickte oder ein anderes Projekt öffnete, verlor diese letzte
+  Änderung. Jetzt wird sie vorher fertig gespeichert.
+- Doppelklick auf „Neu einlesen“ zeigte alle Scans doppelt in der Liste.
+- Wer ein zweites Projekt öffnete, während das erste noch geladen wurde, konnte Scans aus beiden in einer Liste haben.
+
 ## 0.4.0 (07.12.2026) – echte Fotos der Aufnahme im Rundgang
 
 Basti hat die Rohdaten seiner Polycam-Aufnahme als ZIP hochgeladen und gesagt „ok, dann bitte baue das tool“. Gebaut: echte Fotos
